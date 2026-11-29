@@ -1,0 +1,393 @@
+import { CalendarDays, Settings2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { MonitorView } from "@/components/monitor-view";
+import { SolixViz } from "@/components/solix-viz";
+import { fetchCities } from "@/lib/board.functions";
+import type { BlockId, BlockSize, CityHit, Slots } from "@/lib/board-types";
+import { cn } from "@/lib/cn";
+import { mintApkLink } from "@/lib/apk-link.functions";
+import { BLOCKS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
+import { STOCK_THEMES } from "@/lib/stock";
+import type { Herd } from "@/lib/use-herd";
+import { useNight } from "@/lib/use-herd";
+
+type Tab = "cal" | "look" | "more";
+
+const TABS: { id: Tab; label: string; icon: typeof CalendarDays }[] = [
+  { id: "cal", label: "Kalender", icon: CalendarDays },
+  { id: "look", label: "Anzeige", icon: SlidersHorizontal },
+  { id: "more", label: "Verbindung", icon: Settings2 },
+];
+
+const TOOLS: { key: "clock" | "date" | "weather" | "calendar" | "solix"; label: string }[] = [
+  { key: "clock", label: "Uhr" },
+  { key: "date", label: "Datum" },
+  { key: "weather", label: "Wetter" },
+  { key: "calendar", label: "Kalender" },
+  { key: "solix", label: "Solix" },
+];
+
+export function RemoteView({ herd }: { herd: Herd }) {
+  const snap = herd.snap;
+  const night = useNight(snap?.board.prefs.theme ?? "auto", snap?.board.tz ?? "Europe/Berlin");
+  const [tab, setTab] = useState<Tab>("cal");
+  const [preview, setPreview] = useState(false);
+  const [anchor] = useState(() => new Date().toISOString());
+
+  if (!snap) return <div className={cn("shell min-h-dvh", night && "night")} />;
+
+  if (preview) {
+    return (
+      <div className={cn("relative h-dvh", shellLook(snap.board.prefs.look, night))}>
+        <MonitorView herd={herd} embedded quiet anchor={anchor} />
+        <button type="button" className="btn absolute bottom-4 left-1/2 z-30 -translate-x-1/2" onClick={() => setPreview(false)}>
+          Vorschau schließen
+        </button>
+      </div>
+    );
+  }
+
+  const title = /herd/i.test(snap.board.name) ? "Monitor" : snap.board.name;
+
+  return (
+    <div className={cn("shell flex h-dvh min-h-0 flex-col", shellLook(snap.board.prefs.look, night))}>
+      <header className="flex items-end justify-between gap-3 px-4 pt-4 pb-2">
+        <div className="min-w-0">
+          <p className="kicker">{snap.board.city || "Küche"}</p>
+          <h1 className="truncate font-display text-3xl italic leading-none">{title}</h1>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <button type="button" className="btn btn-ghost min-h-9 px-3 text-sm" onClick={() => setPreview(true)}>
+            Vorschau
+          </button>
+          {herd.weather ? <p className="text-sm tabular-nums text-muted">{herd.weather.temp}°</p> : null}
+          {herd.solix?.ok && herd.solix.soc != null ? <p className="text-sm tabular-nums text-muted">Akku {Math.round(herd.solix.soc)} %</p> : null}
+        </div>
+      </header>
+
+      {herd.error ? (
+        <p className="mx-4 mb-3 rounded-2xl bg-surface px-4 py-3 text-sm text-alert" role="alert">
+          {herd.error}
+        </p>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+        {tab === "cal" ? <CalendarPane herd={herd} /> : null}
+        {tab === "look" ? <LookPane herd={herd} /> : null}
+        {tab === "more" ? <MorePane herd={herd} /> : null}
+      </div>
+
+      <nav aria-label="Fernbedienung" className="safe-bottom grid grid-cols-3 gap-1 border-t border-line px-2 pt-2">
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          const on = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={on}
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium", on ? "text-accent" : "text-muted")}
+              onClick={() => setTab(item.id)}
+            >
+              <Icon className="size-5" strokeWidth={1.75} />
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function FireTvLink({ feedUrl, boardId, code }: { feedUrl: string; boardId: string; code: string }) {
+  const [apk, setApk] = useState("");
+  const [apkError, setApkError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<"link" | "apk" | null>(null);
+
+  const loadApk = () => {
+    if (!boardId || !code) return;
+    setApkError(null);
+    void mintApkLink({ data: { boardId, code } })
+      .then((result) => setApk(result.url))
+      .catch(() => setApkError("Öffentlicher Link gerade nicht erreichbar."));
+  };
+
+  useEffect(() => {
+    loadApk();
+  }, [boardId, code]);
+
+  const copy = (text: string, which: "link" | "apk") => {
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(which);
+      window.setTimeout(() => setCopied(null), 1400);
+    });
+  };
+
+  return (
+    <section className="card p-4">
+      <p className="kicker">Fire-TV-App</p>
+      <p className="mt-2 text-pretty text-sm text-muted">
+        Den Monitor-Link einmal eintragen. Er bleibt nach einem Update erhalten. Eine neue Version startest du auf dem Stick über „App aktualisieren“.
+      </p>
+      <p className="kicker mb-2 mt-4">Monitor-Link</p>
+      {feedUrl ? <p className="break-all text-sm font-medium">{feedUrl}</p> : <p className="text-sm text-muted">Link wird erzeugt …</p>}
+      <button type="button" className="btn mt-3" disabled={!feedUrl} onClick={() => copy(feedUrl, "link")}>
+        {copied === "link" ? "Kopiert" : "Monitor-Link kopieren"}
+      </button>
+      <p className="kicker mb-2 mt-5">Dein APK-Link</p>
+      <p className="text-pretty text-sm text-muted">Dieser Link gehört zu deiner Küche und bleibt gleich. Auf dem Stick: Zurück-Taste, dann „App aktualisieren“.</p>
+      {apk ? <p className="mt-2 break-all text-sm font-medium">{apk}</p> : <p className="mt-2 text-sm text-muted">{apkError ?? "Link wird erzeugt …"}</p>}
+      <button type="button" className="btn mt-3" disabled={!apk} onClick={() => copy(apk, "apk")}>
+        {copied === "apk" ? "Kopiert" : "APK-Link kopieren"}
+      </button>
+      {apkError ? (
+        <button type="button" className="btn btn-ghost mt-2" onClick={loadApk}>
+          Nochmal versuchen
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function when(iso: string, tz: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("de-DE", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function CalendarPane({ herd }: { herd: Herd }) {
+  const snap = herd.snap!;
+  const [title, setTitle] = useState("");
+  const [at, setAt] = useState("");
+
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="card p-4">
+        <p className="kicker">Eigener Termin</p>
+        <input className="field mt-3" value={title} placeholder="Was steht an" onChange={(event) => setTitle(event.target.value)} />
+        <input className="field mt-2" type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} />
+        <button
+          type="button"
+          className="btn mt-3"
+          onClick={() => {
+            if (!title.trim() || !at) return;
+            void herd.addEvent(title.trim(), new Date(at).toISOString(), "");
+            setTitle("");
+            setAt("");
+          }}
+        >
+          Eintragen
+        </button>
+      </section>
+      <section className="card p-4">
+        {snap.events.length === 0 ? <p className="text-sm text-muted">Noch keine eigenen Termine. Der iCloud-Kalender kommt über Verbindung.</p> : null}
+        <ul className="flex flex-col gap-3">
+          {snap.events.map((event) => (
+            <li key={event.id} className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-medium">{event.title}</p>
+                <p className="text-sm text-muted">{when(event.startsAt, snap.board.tz)}</p>
+              </div>
+              <button type="button" className="btn-quiet" aria-label="Termin entfernen" onClick={() => void herd.removeEvent(event.id)}>
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function LookPane({ herd }: { herd: Herd }) {
+  const look = herd.snap!.board.prefs.look;
+  const tools = herd.snap!.board.prefs.tools;
+  const [photo, setPhoto] = useState(look?.photoUrl ?? "");
+  const [anchor] = useState(() => new Date().toISOString());
+  const place = look?.photoPlace ?? "off";
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="preview-frame h-72 overflow-hidden">
+        <p className="preview-label">Monitor</p>
+        <MonitorView herd={herd} embedded quiet anchor={anchor} />
+      </div>
+      <section className="card p-4">
+        <p className="kicker">Design</p>
+        <p className="mt-2 text-sm text-muted">Zwölf Anordnungen. Die Vorschau und der Stick wechseln sofort.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {MONITOR_LAYOUTS.filter((item) => item.id !== "frei").map((item) => (
+            <button key={item.id} type="button" className={cn("chip", normalizeMonitor(look?.monitor) === item.id && "chip-on")} onClick={() => void herd.saveBoard({ look: { monitor: item.id } })}>
+              {item.name}
+            </button>
+          ))}
+        </div>
+      </section>
+      <SizeEditor herd={herd} />
+      <SolixDesign herd={herd} />
+      <section className="card p-4">
+        <p className="kicker">Hintergrund</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={cn("chip", place === "off" && "chip-on")} onClick={() => void herd.saveBoard({ look: { photoPlace: "off" } })}>
+            Aus
+          </button>
+          {STOCK_THEMES.map((theme) => (
+            <button key={theme.id} type="button" className={cn("chip", place !== "off" && look?.slideTheme === theme.id && "chip-on")} onClick={() => void herd.saveBoard({ look: { slideTheme: theme.id, photoPlace: "background" } })}>
+              {theme.name}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[30, 60, 300].map((seconds) => (
+            <button key={seconds} type="button" className={cn("chip", (look?.slideSeconds ?? 30) === seconds && "chip-on")} onClick={() => void herd.saveBoard({ look: { slideSeconds: seconds as 10 | 20 | 30 | 60 | 300 } })}>
+              {seconds < 60 ? `${seconds} Sek.` : `${seconds / 60} Min.`}
+            </button>
+          ))}
+        </div>
+        <input className="field mt-3" value={photo} placeholder="Adresse eines eigenen Bildes" onChange={(event) => setPhoto(event.target.value)} />
+        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ look: { slideTheme: "eigen", photoUrl: photo.trim(), photoPlace: "background" } })}>
+          Eigenes Bild
+        </button>
+      </section>
+      <section className="card p-4">
+        <p className="kicker">Kalender</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[1, 2, 7, 14].map((days) => (
+            <button key={days} type="button" className={cn("chip", (look?.days ?? 2) === days && "chip-on")} onClick={() => void herd.saveBoard({ look: { days: days as 1 | 2 | 3 | 7 | 14 } })}>
+              {days === 1 ? "Heute" : days === 2 ? "2 Tage" : `${days} Tage`}
+            </button>
+          ))}
+          <button type="button" className={cn("chip", look?.allDay !== false && "chip-on")} onClick={() => void herd.saveBoard({ look: { allDay: look?.allDay === false } })}>
+            Ganztags
+          </button>
+        </div>
+      </section>
+      <section className="card p-4">
+        <p className="kicker">Sichtbar</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {TOOLS.map((item) => (
+            <button key={item.key} type="button" className={cn("chip", tools?.[item.key] !== false && "chip-on")} onClick={() => void herd.saveBoard({ tools: { [item.key]: tools?.[item.key] === false } })}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SizeEditor({ herd }: { herd: Herd }) {
+  const look = herd.snap!.board.prefs.look;
+  const slots = normalizeSlots(look?.slots);
+  const shown = BLOCKS.filter((item) => ["clock", "date", "weather", "calendar", "solix"].includes(item.id));
+  const patch = (id: BlockId, size: BlockSize) => {
+    const next: Slots = { ...slots, [id]: { ...slots[id], size } };
+    void herd.saveBoard({ look: { slots: next } });
+  };
+  return (
+    <section className="card p-4">
+      <p className="kicker">Größe</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {shown.map((item) => (
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm">{item.name}</p>
+            <div className="flex gap-1">
+              {(["xs", "s", "m", "l"] as const).map((size) => (
+                <button key={size} type="button" className={cn("chip", slots[item.id].size === size && "chip-on")} onClick={() => patch(item.id, size)}>
+                  {size === "xs" ? "Mini" : size === "s" ? "Klein" : size === "l" ? "Groß" : "Mittel"}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SolixDesign({ herd }: { herd: Herd }) {
+  const look = herd.snap!.board.prefs.look;
+  const current = normalizeSolixChart(look?.solixChart);
+  const hint = SOLIX_CHARTS.find((item) => item.id === current)?.hint;
+  return (
+    <section className="card p-4">
+      <p className="kicker">Solix</p>
+      <p className="mt-2 text-sm text-muted">{hint}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {SOLIX_CHARTS.map((item) => (
+          <button key={item.id} type="button" className={cn("chip", current === item.id && "chip-on")} onClick={() => void herd.saveBoard({ look: { solixChart: item.id } })}>
+            {item.name}
+          </button>
+        ))}
+      </div>
+      {herd.solix?.ok ? (
+        <div className="mt-3">
+          {current === "fluss" ? null : <SolixViz now={herd.solix} chart={current} />}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-muted">{herd.solix?.error ?? "Solix-Daten werden jede Sekunde geladen."}</p>
+      )}
+    </section>
+  );
+}
+
+function MorePane({ herd }: { herd: Herd }) {
+  const board = herd.snap!.board;
+  const [city, setCity] = useState("");
+  const [hits, setHits] = useState<CityHit[]>([]);
+  const [ics, setIcs] = useState(board.icsUrl);
+  const [solixUrl, setSolixUrl] = useState(board.prefs.solix?.jsonUrl ?? "");
+
+  return (
+    <div className="flex flex-col gap-3">
+      <FireTvLink feedUrl={herd.feedLink} boardId={herd.snap?.board.id ?? ""} code={herd.snap?.board.code ?? ""} />
+      <section className="card p-4">
+        <p className="kicker">Ort</p>
+        <p className="mt-2 text-sm text-muted">{board.city || "Noch kein Ort"}</p>
+        <input
+          className="field mt-3"
+          value={city}
+          placeholder="Stadt suchen"
+          onChange={(event) => {
+            const value = event.target.value;
+            setCity(value);
+            if (value.trim().length < 2) {
+              setHits([]);
+              return;
+            }
+            void fetchCities({ data: { query: value.trim() } }).then(setHits).catch(() => setHits([]));
+          }}
+        />
+        <ul className="mt-2">
+          {hits.map((hit) => (
+            <li key={`${hit.city}-${hit.lat}`}>
+              <button type="button" className="btn-quiet w-full py-2 text-left" onClick={() => { setCity(""); setHits([]); void herd.saveBoard({ city: hit.city, lat: hit.lat, lon: hit.lon, tz: hit.tz }); }}>
+                {hit.city}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="card p-4">
+        <p className="kicker">Kalender</p>
+        <input className="field mt-3" value={ics} placeholder="Öffentlicher iCloud-Link" onChange={(event) => setIcs(event.target.value)} />
+        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ icsUrl: ics }).then(() => herd.refreshLive())}>
+          Kalender speichern
+        </button>
+        {herd.feed?.error ? <p className="mt-2 text-sm text-alert">{herd.feed.error}</p> : null}
+        {board.icsUrl && !herd.feed?.error && herd.feed ? (
+          <p className="mt-2 text-sm text-muted">{herd.feed.events.length === 0 ? "Keine Termine im Link." : `${herd.feed.events.length} Termine synchronisiert.`}</p>
+        ) : null}
+      </section>
+      <section className="card p-4">
+        <p className="kicker">Solix</p>
+        <input className="field mt-3" value={solixUrl} placeholder="https://solix-live.onrender.com/" onChange={(event) => setSolixUrl(event.target.value)} />
+        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ solix: { jsonUrl: solixUrl.trim() } })}>
+          Solix speichern
+        </button>
+        {herd.solix?.error ? <p className="mt-2 text-sm text-alert">{herd.solix.error}</p> : null}
+        {herd.solix?.ok ? <p className="mt-2 text-sm text-muted">Akku {herd.solix.soc == null ? "ohne Prozent" : `${Math.round(herd.solix.soc)} %`}.</p> : null}
+      </section>
+    </div>
+  );
+}
