@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { mergeAgenda, manualToLive } from "@/lib/agenda";
 import { DEFAULT_TOOLS, type LiveEvent, type SolixNow, type Tools } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
-import { eventYmd, isUpcoming, pad2, sourceLabel, weatherLabel, whenLabel, zonedParts, addDaysYmd } from "@/lib/format";
+import { eventSortKey, eventYmd, isUpcoming, pad2, sourceLabel, weatherLabel, whenLabel, zonedParts, addDaysYmd } from "@/lib/format";
 import { normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
 import type { BlockId } from "@/lib/board-types";
 import type { Herd } from "@/lib/use-herd";
@@ -264,7 +264,9 @@ function DakAgenda({
     list.push(event);
     groups.set(key, list);
   }
-  const upcoming = [...groups.values()].flat().sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = [...groups.values()]
+    .flat()
+    .sort((a, b) => eventSortKey(a, timeZone) - eventSortKey(b, timeZone) || a.title.localeCompare(b.title));
   const nextKey =
     upcoming.find((event) => {
       const allDay = event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
@@ -284,7 +286,9 @@ function DakAgenda({
         const day = Number(ymd.slice(8, 10));
         const name = ymd === today ? "Heute" : ymd === tomorrow ? "Morgen" : format(date, "EEEE", { locale: de });
         const monthShort = format(date, "MMM", { locale: de });
-        const ordered = [...items].sort((a, b) => a.start.localeCompare(b.start));
+        const ordered = [...items].sort(
+          (a, b) => eventSortKey(a, timeZone) - eventSortKey(b, timeZone) || a.title.localeCompare(b.title),
+        );
         return (
           <section key={ymd}>
             {showMonth ? <p className="dak-month">{month}</p> : null}
@@ -301,7 +305,8 @@ function DakAgenda({
               return (
                 <div key={`${event.source}-${event.id}`} className={cn("dak-row", next && "dak-next")}>
                   <span className="dak-pill">{allDay ? "Ganztägig" : clockOf(event, timeZone, hour12)}</span>
-                  <span className="min-w-0 truncate">{event.title}</span>
+                  <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                  {next ? <span className="dak-next-badge">Nächster</span> : null}
                 </div>
               );
             })}
@@ -341,9 +346,11 @@ function untilLabel(event: LiveEvent, now: Date): string {
 
 function safePhoto(raw: string): string {
   try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" || url.username) return "";
-    return url.toString().replace(/"/g, "");
+    const url = new URL(raw.trim());
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    const normalized = url.toString();
+    if (/["'()\\<>\s]/.test(normalized)) return "";
+    return normalized;
   } catch {
     return "";
   }
@@ -454,38 +461,35 @@ function CalendarBoard({
     groups.set(key, list);
   }
 
+  const sortedGroups = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
   return (
     <div className="flex flex-col gap-4">
-      {[...groups.entries()].map(([ymd, items]) => {
-        const allDay = items.filter((event) => event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start));
-        const timed = items.filter((event) => !allDay.includes(event));
+      {sortedGroups.map(([ymd, items]) => {
+        const ordered = [...items].sort(
+          (a, b) => eventSortKey(a, timeZone) - eventSortKey(b, timeZone) || a.title.localeCompare(b.title),
+        );
         return (
           <section key={ymd}>
             <h3 className="cal-day">{dayTitle(ymd, today)}</h3>
-            {allDay.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {allDay.map((event) => (
-                  <span key={`${event.source}-${event.id}`} className="cal-pill">
-                    {event.title}
-                  </span>
-                ))}
-              </div>
-            ) : null}
             <ul className="mt-1 flex flex-col">
-              {timed.map((event) => (
-                <li key={`${event.source}-${event.id}`} className={layout === "blocks" ? "cal-block" : "cal-row"}>
-                  <span className="cal-time">{clockOf(event, timeZone, hour12)}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{event.title}</span>
-                    {showMeta && (event.place || event.source !== "tafel") ? (
-                      <span className="block truncate text-sm text-muted">
-                        {sourceLabel(event.source)}
-                        {event.place ? ` · ${event.place}` : ""}
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
+              {ordered.map((event) => {
+                const allDay = event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
+                return (
+                  <li key={`${event.source}-${event.id}`} className={layout === "blocks" ? "cal-block" : "cal-row"}>
+                    <span className="cal-time">{allDay ? "Ganztägig" : clockOf(event, timeZone, hour12)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{event.title}</span>
+                      {showMeta && (event.place || event.source !== "tafel") ? (
+                        <span className="block truncate text-sm text-muted">
+                          {sourceLabel(event.source)}
+                          {event.place ? ` · ${event.place}` : ""}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );

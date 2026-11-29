@@ -34,7 +34,11 @@ export function mergeAgenda(
       merged.push(event);
     }
   }
-  merged.sort((a, b) => eventSortKey(a) - eventSortKey(b));
+  merged.sort(
+    (a, b) =>
+      eventSortKey(a, timeZone) - eventSortKey(b, timeZone) ||
+      a.title.localeCompare(b.title),
+  );
   const cap = days >= 14 ? 28 : days > 2 ? 20 : 10;
   return merged.slice(0, cap);
 }

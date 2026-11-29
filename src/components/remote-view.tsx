@@ -99,10 +99,21 @@ export function RemoteView({ herd }: { herd: Herd }) {
   );
 }
 
-function FireTvLink({ feedUrl, boardId, code }: { feedUrl: string; boardId: string; code: string }) {
+function FireTvLink({
+  feedUrl,
+  boardId,
+  code,
+  onPush,
+}: {
+  feedUrl: string;
+  boardId: string;
+  code: string;
+  onPush: () => Promise<boolean>;
+}) {
   const [apk, setApk] = useState("");
   const [apkError, setApkError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"link" | "apk" | null>(null);
+  const [pushState, setPushState] = useState<"idle" | "sending" | "sent" | "err">("idle");
 
   const loadApk = () => {
     if (!boardId || !code) return;
@@ -123,6 +134,13 @@ function FireTvLink({ feedUrl, boardId, code }: { feedUrl: string; boardId: stri
     });
   };
 
+  const sendUpdate = async () => {
+    setPushState("sending");
+    const ok = await onPush();
+    setPushState(ok ? "sent" : "err");
+    window.setTimeout(() => setPushState("idle"), 2400);
+  };
+
   return (
     <section className="card p-4">
       <p className="kicker">Fire-TV-App</p>
@@ -131,11 +149,16 @@ function FireTvLink({ feedUrl, boardId, code }: { feedUrl: string; boardId: stri
       </p>
       <p className="kicker mb-2 mt-4">Monitor-Link</p>
       {feedUrl ? <p className="break-all text-sm font-medium">{feedUrl}</p> : <p className="text-sm text-muted">Link wird erzeugt …</p>}
-      <button type="button" className="btn mt-3" disabled={!feedUrl} onClick={() => copy(feedUrl, "link")}>
-        {copied === "link" ? "Kopiert" : "Monitor-Link kopieren"}
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="btn" disabled={!feedUrl} onClick={() => copy(feedUrl, "link")}>
+          {copied === "link" ? "Kopiert" : "Monitor-Link kopieren"}
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={!feedUrl || pushState === "sending"} onClick={() => void sendUpdate()}>
+          {pushState === "sending" ? "Wird gesendet …" : pushState === "sent" ? "An Stick gesendet ✓" : pushState === "err" ? "Erneut senden" : "Update an Stick senden"}
+        </button>
+      </div>
       <p className="kicker mb-2 mt-5">Dein APK-Link</p>
-      <p className="text-pretty text-sm text-muted">Dieser Link gehört zu deiner Küche und bleibt gleich. Auf dem Stick: Zurück-Taste, dann „App aktualisieren“.</p>
+      <p className="text-pretty text-sm text-muted">Dieser Link gehört zu deiner Küche und bleibt nach jedem Update gleich. Auf dem Stick: Zurück-Taste (wo der Link eingetragen wird), dann „App aktualisieren“.</p>
       {apk ? <p className="mt-2 break-all text-sm font-medium">{apk}</p> : <p className="mt-2 text-sm text-muted">{apkError ?? "Link wird erzeugt …"}</p>}
       <button type="button" className="btn mt-3" disabled={!apk} onClick={() => copy(apk, "apk")}>
         {copied === "apk" ? "Kopiert" : "APK-Link kopieren"}
@@ -150,6 +173,11 @@ function FireTvLink({ feedUrl, boardId, code }: { feedUrl: string; boardId: stri
 }
 
 function when(iso: string, tz: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const date = new Date(y, (m || 1) - 1, d || 1);
+    return `${date.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })} · Ganztägig`;
+  }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString("de-DE", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -159,19 +187,40 @@ function CalendarPane({ herd }: { herd: Herd }) {
   const snap = herd.snap!;
   const [title, setTitle] = useState("");
   const [at, setAt] = useState("");
+  const [allDay, setAllDay] = useState(false);
+
+  const orderedEvents = [...snap.events].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   return (
     <div className="flex flex-col gap-3">
       <section className="card p-4">
         <p className="kicker">Eigener Termin</p>
         <input className="field mt-3" value={title} placeholder="Was steht an" onChange={(event) => setTitle(event.target.value)} />
-        <input className="field mt-2" type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={cn("chip", allDay && "chip-on")}
+            onClick={() => {
+              setAllDay((prev) => !prev);
+              setAt("");
+            }}
+          >
+            Ganztägig
+          </button>
+          <input
+            className="field flex-1"
+            type={allDay ? "date" : "datetime-local"}
+            value={at}
+            onChange={(event) => setAt(event.target.value)}
+          />
+        </div>
         <button
           type="button"
           className="btn mt-3"
           onClick={() => {
             if (!title.trim() || !at) return;
-            void herd.addEvent(title.trim(), new Date(at).toISOString(), "");
+            const startsAt = allDay ? at.slice(0, 10) : new Date(at).toISOString();
+            void herd.addEvent(title.trim(), startsAt, "");
             setTitle("");
             setAt("");
           }}
@@ -180,9 +229,9 @@ function CalendarPane({ herd }: { herd: Herd }) {
         </button>
       </section>
       <section className="card p-4">
-        {snap.events.length === 0 ? <p className="text-sm text-muted">Noch keine eigenen Termine. Der iCloud-Kalender kommt über Verbindung.</p> : null}
+        {orderedEvents.length === 0 ? <p className="text-sm text-muted">Noch keine eigenen Termine. Der iCloud-Kalender kommt über Verbindung.</p> : null}
         <ul className="flex flex-col gap-3">
-          {snap.events.map((event) => (
+          {orderedEvents.map((event) => (
             <li key={event.id} className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-medium">{event.title}</p>
@@ -340,7 +389,7 @@ function MorePane({ herd }: { herd: Herd }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <FireTvLink feedUrl={herd.feedLink} boardId={herd.snap?.board.id ?? ""} code={herd.snap?.board.code ?? ""} />
+      <FireTvLink feedUrl={herd.feedLink} boardId={herd.snap?.board.id ?? ""} code={herd.snap?.board.code ?? ""} onPush={herd.pushFeed} />
       <section className="card p-4">
         <p className="kicker">Ort</p>
         <p className="mt-2 text-sm text-muted">{board.city || "Noch kein Ort"}</p>

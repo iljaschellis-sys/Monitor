@@ -7,15 +7,20 @@ interface ApkEvent {
 
 const HEADERS = {
   "content-type": "application/vnd.android.package-archive",
-  "cache-control": "public, max-age=86400",
+  "content-disposition": 'attachment; filename="herd-monitor.apk"',
+  "cache-control": "no-cache, no-store, must-revalidate",
   "access-control-allow-origin": "*",
   "x-content-type-options": "nosniff",
 };
 
-/** Direct file. No session, no redirect. */
+/** Direct file for /herd-monitor.apk, /apk, and per-user /apk/<code>.apk. No session, no redirect. */
 export default function apkMiddleware(event: ApkEvent, next: () => unknown) {
   const path = event.url.pathname;
-  if (path !== "/herd-monitor.apk" && path !== "/apk") return next();
+  const isApkPath =
+    path === "/herd-monitor.apk" ||
+    path === "/apk" ||
+    /^\/apk\/[A-Za-z0-9_-]+(?:\.apk)?$/.test(path);
+  if (!isApkPath) return next();
   const method = (event.req.method ?? "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD") {
     return new Response("Method Not Allowed", { status: 405 });

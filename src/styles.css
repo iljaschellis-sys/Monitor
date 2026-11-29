@@ -1,0 +1,432 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface: var(--herd-surface);
+  --color-ink: var(--herd-ink);
+  --color-muted: var(--herd-muted);
+  --color-accent: var(--herd-accent);
+  --color-alert: var(--herd-alert);
+  --color-line: var(--herd-line);
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+:root {
+  --herd-bg: #ebe3d6;
+  --herd-bg-glow: radial-gradient(circle at 12% 8%, #f4dccb 0%, #ebe3d6 55%, #e5dccd 100%);
+  --herd-surface: rgba(252, 248, 242, 0.88);
+  --herd-ink: #1f1914;
+  --herd-muted: #6f6458;
+  --herd-accent: #c25128;
+  --herd-alert: #b83728;
+  --herd-line: rgba(31, 25, 20, 0.1);
+}
+
+.night {
+  --herd-bg: #161310;
+  --herd-bg-glow: radial-gradient(circle at 14% 8%, #2a1d14 0%, #161310 60%, #110e0c 100%);
+  --herd-surface: rgba(36, 30, 25, 0.9);
+  --herd-ink: #f4eee6;
+  --herd-muted: #a6998b;
+  --herd-accent: #e88e56;
+  --herd-alert: #ef6e5c;
+  --herd-line: rgba(244, 238, 230, 0.12);
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--herd-bg);
+    color: var(--herd-ink);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+.shell {
+  background: var(--herd-bg-glow);
+  color: var(--herd-ink);
+}
+
+.stage {
+  background: var(--herd-bg-glow);
+  background-size: cover;
+  background-position: center;
+  color: var(--herd-ink);
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(min-content, auto);
+  align-content: start;
+}
+
+.stage[data-layout="spalte"],
+.stage[data-layout="buehne"],
+.stage[data-layout="poster"],
+.stage[data-layout="rahmen"] {
+  grid-template-areas:
+    "clock clock clock clock clock clock cal cal cal cal cal cal"
+    "date date date weather weather weather cal cal cal cal cal cal"
+    "solix solix solix solix solix solix cal cal cal cal cal cal";
+}
+
+.stage[data-layout="leiste"],
+.stage[data-layout="streifen"] {
+  grid-template-areas:
+    "clock clock clock date date date weather weather weather weather weather weather"
+    "cal cal cal cal cal cal cal solix solix solix solix solix";
+}
+
+.stage[data-layout="kacheln"],
+.stage[data-layout="fokus"],
+.stage[data-layout="stapel"],
+.stage[data-layout="wetter"],
+.stage[data-layout="woche"],
+.stage[data-layout="notiz"] {
+  grid-template-areas:
+    "clock clock clock clock date date date date weather weather weather weather"
+    "solix solix solix solix solix solix cal cal cal cal cal cal";
+}
+
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "clock"
+      "date"
+      "weather"
+      "cal"
+      "solix" !important;
+  }
+}
+
+.zone {
+  background: var(--herd-surface);
+  border: 1px solid var(--herd-line);
+  border-radius: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.zone-clock {
+  grid-area: clock;
+}
+.zone-date {
+  grid-area: date;
+}
+.zone-weather {
+  grid-area: weather;
+}
+.zone-solix {
+  grid-area: solix;
+}
+.zone-cal {
+  grid-area: cal;
+}
+
+.zone-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--herd-muted);
+  margin-bottom: 0.5rem;
+}
+
+.dak-time {
+  font-family: var(--font-display);
+  font-size: clamp(3.2rem, 7vw, 5.8rem);
+  line-height: 0.95;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.slot-xs .dak-time {
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+}
+.slot-s .dak-time {
+  font-size: clamp(2.8rem, 5vw, 4.2rem);
+}
+.slot-l .dak-time {
+  font-size: clamp(3.8rem, 8vw, 6.6rem);
+}
+
+.dak-sec {
+  font-size: 0.36em;
+  color: var(--herd-muted);
+  margin-left: 0.2em;
+  font-weight: 400;
+}
+
+.dak-date {
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  color: var(--herd-muted);
+}
+
+.dak-temp {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin: 0.2rem 0;
+}
+
+.dak-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--herd-accent);
+}
+
+.dak-meta {
+  font-size: 0.9rem;
+  color: var(--herd-muted);
+}
+
+.dak-empty {
+  color: var(--herd-muted);
+  font-size: 0.95rem;
+  padding: 0.5rem 0;
+}
+
+.dak-month {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--herd-muted);
+  margin-top: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.dak-day {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 0.65rem;
+  margin-bottom: 0.35rem;
+}
+
+.dak-day b {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--herd-accent);
+}
+
+.dak-day span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.dak-day i {
+  font-style: normal;
+  font-size: 0.85rem;
+  color: var(--herd-muted);
+  font-weight: 400;
+}
+
+.dak-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.52rem 0.75rem;
+  border-radius: 0.8rem;
+  font-size: 0.98rem;
+  border-left: 3px solid transparent;
+}
+
+.dak-next {
+  background: color-mix(in srgb, var(--herd-accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--herd-accent) 45%, transparent);
+  border-left: 4px solid var(--herd-accent);
+  font-weight: 600;
+}
+
+.dak-pill {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--herd-accent);
+  font-weight: 600;
+  min-width: 4.5rem;
+}
+
+.dak-next .dak-pill {
+  background: var(--herd-accent);
+  color: #fff;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  text-align: center;
+  min-width: auto;
+}
+
+.dak-next-badge {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--herd-accent);
+}
+
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.flow-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.88rem;
+}
+
+.flow-end {
+  text-align: right;
+}
+
+.flow-house {
+  width: 100%;
+  max-height: 150px;
+}
+
+.flow-live {
+  stroke-dasharray: 8 6;
+  animation: herd-dash 1.8s linear infinite;
+}
+
+@keyframes herd-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.flow-extra,
+.flow-wait {
+  font-size: 0.85rem;
+  color: var(--herd-muted);
+}
+
+.card {
+  background: var(--herd-surface);
+  border: 1px solid var(--herd-line);
+  border-radius: 1.25rem;
+}
+
+.kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--herd-muted);
+}
+
+.field {
+  width: 100%;
+  border-radius: 0.85rem;
+  border: 1px solid var(--herd-line);
+  background: color-mix(in srgb, var(--herd-surface) 75%, transparent);
+  padding: 0.65rem 0.85rem;
+  color: var(--herd-ink);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--herd-accent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  background: var(--herd-accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.6rem 1.15rem;
+  border: 1px solid transparent;
+  transition: opacity 150ms ease;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--herd-ink);
+  border-color: var(--herd-line);
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--herd-muted);
+  padding: 0.35rem;
+  border-radius: 0.5rem;
+}
+
+.btn-quiet:hover {
+  color: var(--herd-ink);
+}
+
+.chip {
+  border-radius: 999px;
+  border: 1px solid var(--herd-line);
+  background: transparent;
+  color: var(--herd-ink);
+  padding: 0.4rem 0.85rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.chip-on {
+  background: var(--herd-accent);
+  border-color: var(--herd-accent);
+  color: #fff;
+}
+
+.preview-frame {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--herd-line);
+  background: var(--herd-surface);
+}
+
+.preview-label {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.9rem;
+  z-index: 10;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--herd-muted);
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

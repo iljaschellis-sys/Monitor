@@ -79,7 +79,11 @@ function apkPlugin(): Plugin {
     next: () => void,
   ) {
     const pathOnly = (req.url ?? "").split("?", 1)[0] ?? "";
-    if (pathOnly !== "/herd-monitor.apk" && pathOnly !== "/apk") {
+    const isApkPath =
+      pathOnly === "/herd-monitor.apk" ||
+      pathOnly === "/apk" ||
+      /^\/apk\/[A-Za-z0-9_-]+(?:\.apk)?$/.test(pathOnly);
+    if (!isApkPath) {
       next();
       return;
     }
@@ -93,7 +97,8 @@ function apkPlugin(): Plugin {
     const body = readFileSync(file);
     res.statusCode = 200;
     res.setHeader("content-type", "application/vnd.android.package-archive");
-    res.setHeader("cache-control", "public, max-age=86400");
+    res.setHeader("content-disposition", 'attachment; filename="herd-monitor.apk"');
+    res.setHeader("cache-control", "no-cache, no-store, must-revalidate");
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("content-length", body.length);
@@ -188,7 +193,7 @@ function authPopupPlugin(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   server: {
     host: "0.0.0.0",
-    port: 8080,
+    port: 3000,
     strictPort: true,
     // The live preview is served on a dynamic *.grok-sandbox.com host.
     // Without this, Vite answers 403 and the kitchen never appears.
