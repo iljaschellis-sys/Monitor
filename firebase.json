@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "Monitor",
+    "site": "monitor-fire-tv",
     "public": ".vercel/output/static",
     "ignore": [
       "firebase.json",
