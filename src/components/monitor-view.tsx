@@ -3,7 +3,13 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { mergeAgenda, manualToLive } from "@/lib/agenda";
-import { DEFAULT_TOOLS, type LiveEvent, type SolixNow, type Tools } from "@/lib/board-types";
+import {
+  DEFAULT_PREFS,
+  DEFAULT_TOOLS,
+  type LiveEvent,
+  type SolixNow,
+  type Tools,
+} from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { eventSortKey, eventYmd, isUpcoming, pad2, sourceLabel, weatherLabel, whenLabel, zonedParts, addDaysYmd } from "@/lib/format";
 import { normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
@@ -41,29 +47,31 @@ export function MonitorView({
   quiet?: boolean;
 }) {
   const snap = herd.snap;
+  const board = snap?.board;
+  const prefs = board?.prefs ?? DEFAULT_PREFS;
+  const look = prefs?.look ?? DEFAULT_PREFS.look;
+  const tz = board?.tz ?? "Europe/Berlin";
   const now = useNow(anchor, 30_000);
-  const night = useNight(snap?.board.prefs.theme ?? "auto", snap?.board.tz ?? "Europe/Berlin");
-  const place = snap?.board.prefs.look?.photoPlace ?? "off";
-  const ownPhoto = safePhoto(snap?.board.prefs.look?.photoUrl ?? "");
-  const themeId = snap?.board.prefs.look?.slideTheme === "eigen" ? "eigen" : stockTheme(snap?.board.prefs.look?.slideTheme).id;
+  const night = useNight(prefs?.theme ?? "auto", tz);
+  const place = look?.photoPlace ?? "off";
+  const ownPhoto = safePhoto(look?.photoUrl ?? "");
+  const themeId = look?.slideTheme === "eigen" ? "eigen" : stockTheme(look?.slideTheme).id;
   const slides = useMemo(() => {
     if (place === "off") return [] as string[];
     if (themeId === "eigen") return ownPhoto ? [ownPhoto] : [];
     return stockTheme(themeId).shots;
   }, [place, themeId, ownPhoto]);
-  const slide = useSlide(slides, snap?.board.prefs.look?.slideSeconds ?? 30);
+  const slide = useSlide(slides, look?.slideSeconds ?? 30);
 
-  if (!snap) {
+  if (!board) {
     return <div className={cn("shell min-h-full", night && "night")} />;
   }
 
-  const zone = zonedParts(snap.board.tz, now);
-  const prefs = snap.board.prefs;
-  const look = prefs.look;
-  const tools: Tools = { ...DEFAULT_TOOLS, ...prefs.tools };
+  const zone = zonedParts(tz, now);
+  const tools: Tools = { ...DEFAULT_TOOLS, ...prefs?.tools };
   const agenda = mergeAgenda(
-    [manualToLive(snap.events), herd.feed?.events ?? [], prefs.google ? (herd.google?.events ?? []) : []],
-    snap.board.tz,
+    [manualToLive(snap?.events ?? []), herd.feed?.events ?? [], prefs?.google ? (herd.google?.events ?? []) : []],
+    tz,
     now,
     { days: look?.days ?? 2, allDay: look?.allDay !== false },
   );
@@ -85,7 +93,7 @@ export function MonitorView({
       {locked ? <SilkAwake /> : null}
       {tools.clock ? (
         <section className={cn("zone zone-clock", sizeOf("clock"))}>
-          <LiveClock tz={snap.board.tz} anchor={anchor} hour12={hour12} seconds={look?.seconds === true} />
+          <LiveClock tz={tz} anchor={anchor} hour12={hour12} seconds={look?.seconds === true} />
         </section>
       ) : null}
       {tools.date ? (
@@ -107,7 +115,7 @@ export function MonitorView({
               <p className="dak-meta">{weatherLabel(herd.weather.code)}</p>
             </>
           ) : (
-            <p className="dak-meta">{snap.board.city}</p>
+            <p className="dak-meta">{board.city || "Berlin"}</p>
           )}
         </section>
       ) : null}
@@ -129,7 +137,7 @@ export function MonitorView({
           {agenda.length === 0 ? (
             <p className="dak-empty">{herd.feed?.error ?? "Keine Termine"}</p>
           ) : (
-            <DakAgenda events={agenda} timeZone={snap.board.tz} now={now} hour12={hour12} />
+            <DakAgenda events={agenda} timeZone={tz} now={now} hour12={hour12} />
           )}
         </section>
       ) : null}

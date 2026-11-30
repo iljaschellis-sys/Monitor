@@ -26,6 +26,18 @@ export const DEFAULT_TOOLS: Tools = {
   solix: true,
 };
 
+export const DEFAULT_PREFS: BoardPrefs = {
+  theme: "auto",
+  tools: { ...DEFAULT_TOOLS, solix: false },
+  look: {
+    monitor: "spalte",
+    days: 2,
+    allDay: true,
+    photoPlace: "off",
+    solixChart: "ring",
+  },
+};
+
 export type BlockId = keyof Tools;
 export type BlockSize = "xs" | "s" | "m" | "l";
 export type Slots = Record<BlockId, { size: BlockSize }>;

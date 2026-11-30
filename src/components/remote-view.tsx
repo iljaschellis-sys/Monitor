@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
 import { fetchCities } from "@/lib/board.functions";
-import type { BlockId, BlockSize, CityHit, Slots } from "@/lib/board-types";
+import { DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { APK_RELEASE_URL, mintApkLink } from "@/lib/apk-link.functions";
 import { BLOCKS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
@@ -29,16 +29,18 @@ const TOOLS: { key: "clock" | "date" | "weather" | "calendar" | "solix"; label: 
 
 export function RemoteView({ herd }: { herd: Herd }) {
   const snap = herd.snap;
-  const night = useNight(snap?.board.prefs.theme ?? "auto", snap?.board.tz ?? "Europe/Berlin");
+  const board = snap?.board;
+  const prefs = board?.prefs ?? DEFAULT_PREFS;
+  const night = useNight(prefs?.theme ?? "auto", board?.tz ?? "Europe/Berlin");
   const [tab, setTab] = useState<Tab>("cal");
   const [preview, setPreview] = useState(false);
   const [anchor] = useState(() => new Date().toISOString());
 
-  if (!snap) return <div className={cn("shell min-h-dvh", night && "night")} />;
+  if (!board) return <div className={cn("shell min-h-dvh", night && "night")} />;
 
   if (preview) {
     return (
-      <div className={cn("relative h-dvh", shellLook(snap.board.prefs.look, night))}>
+      <div className={cn("relative h-dvh", shellLook(prefs?.look, night))}>
         <MonitorView herd={herd} embedded quiet anchor={anchor} />
         <button type="button" className="btn absolute bottom-4 left-1/2 z-30 -translate-x-1/2" onClick={() => setPreview(false)}>
           Vorschau schließen
@@ -47,13 +49,13 @@ export function RemoteView({ herd }: { herd: Herd }) {
     );
   }
 
-  const title = /herd/i.test(snap.board.name) ? "Monitor" : snap.board.name;
+  const title = /herd/i.test(board.name || "") ? "Monitor" : board.name || "Monitor";
 
   return (
-    <div className={cn("shell flex h-dvh min-h-0 flex-col", shellLook(snap.board.prefs.look, night))}>
+    <div className={cn("shell flex h-dvh min-h-0 flex-col", shellLook(prefs?.look, night))}>
       <header className="flex items-end justify-between gap-3 px-4 pt-4 pb-2">
         <div className="min-w-0">
-          <p className="kicker">{snap.board.city || "Küche"}</p>
+          <p className="kicker">{board.city || "Küche"}</p>
           <h1 className="truncate font-display text-3xl italic leading-none">{title}</h1>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
@@ -178,12 +180,13 @@ function when(iso: string, tz: string) {
 }
 
 function CalendarPane({ herd }: { herd: Herd }) {
-  const snap = herd.snap!;
+  const snap = herd.snap;
+  const tz = snap?.board?.tz ?? "Europe/Berlin";
   const [title, setTitle] = useState("");
   const [at, setAt] = useState("");
   const [allDay, setAllDay] = useState(false);
 
-  const orderedEvents = [...snap.events].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const orderedEvents = [...(snap?.events ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   return (
     <div className="flex flex-col gap-3">
@@ -229,7 +232,7 @@ function CalendarPane({ herd }: { herd: Herd }) {
             <li key={event.id} className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-medium">{event.title}</p>
-                <p className="text-sm text-muted">{when(event.startsAt, snap.board.tz)}</p>
+                <p className="text-sm text-muted">{when(event.startsAt, tz)}</p>
               </div>
               <button type="button" className="btn-quiet" aria-label="Termin entfernen" onClick={() => void herd.removeEvent(event.id)}>
                 <Trash2 className="size-4" />
@@ -243,8 +246,9 @@ function CalendarPane({ herd }: { herd: Herd }) {
 }
 
 function LookPane({ herd }: { herd: Herd }) {
-  const look = herd.snap!.board.prefs.look;
-  const tools = herd.snap!.board.prefs.tools;
+  const prefs = herd.snap?.board?.prefs ?? DEFAULT_PREFS;
+  const look = prefs?.look ?? DEFAULT_PREFS.look;
+  const tools = prefs?.tools ?? DEFAULT_PREFS.tools;
   const [photo, setPhoto] = useState(look?.photoUrl ?? "");
   const [anchor] = useState(() => new Date().toISOString());
   const place = look?.photoPlace ?? "off";
@@ -320,7 +324,7 @@ function LookPane({ herd }: { herd: Herd }) {
 }
 
 function SizeEditor({ herd }: { herd: Herd }) {
-  const look = herd.snap!.board.prefs.look;
+  const look = herd.snap?.board?.prefs?.look ?? DEFAULT_PREFS.look;
   const slots = normalizeSlots(look?.slots);
   const shown = BLOCKS.filter((item) => ["clock", "date", "weather", "calendar", "solix"].includes(item.id));
   const patch = (id: BlockId, size: BlockSize) => {
@@ -349,7 +353,7 @@ function SizeEditor({ herd }: { herd: Herd }) {
 }
 
 function SolixDesign({ herd }: { herd: Herd }) {
-  const look = herd.snap!.board.prefs.look;
+  const look = herd.snap?.board?.prefs?.look ?? DEFAULT_PREFS.look;
   const current = normalizeSolixChart(look?.solixChart);
   const hint = SOLIX_CHARTS.find((item) => item.id === current)?.hint;
   return (
@@ -375,18 +379,18 @@ function SolixDesign({ herd }: { herd: Herd }) {
 }
 
 function MorePane({ herd }: { herd: Herd }) {
-  const board = herd.snap!.board;
+  const board = herd.snap?.board;
   const [city, setCity] = useState("");
   const [hits, setHits] = useState<CityHit[]>([]);
-  const [ics, setIcs] = useState(board.icsUrl);
-  const [solixUrl, setSolixUrl] = useState(board.prefs.solix?.jsonUrl ?? "");
+  const [ics, setIcs] = useState(board?.icsUrl ?? "");
+  const [solixUrl, setSolixUrl] = useState(board?.prefs?.solix?.jsonUrl ?? "");
 
   return (
     <div className="flex flex-col gap-3">
-      <FireTvLink feedUrl={herd.feedLink} boardId={herd.snap?.board.id ?? ""} code={herd.snap?.board.code ?? ""} onPush={herd.pushFeed} />
+      <FireTvLink feedUrl={herd.feedLink} boardId={board?.id ?? ""} code={board?.code ?? ""} onPush={herd.pushFeed} />
       <section className="card p-4">
         <p className="kicker">Ort</p>
-        <p className="mt-2 text-sm text-muted">{board.city || "Noch kein Ort"}</p>
+        <p className="mt-2 text-sm text-muted">{board?.city || "Noch kein Ort"}</p>
         <input
           className="field mt-3"
           value={city}
@@ -418,7 +422,7 @@ function MorePane({ herd }: { herd: Herd }) {
           Kalender speichern
         </button>
         {herd.feed?.error ? <p className="mt-2 text-sm text-alert">{herd.feed.error}</p> : null}
-        {board.icsUrl && !herd.feed?.error && herd.feed ? (
+        {board?.icsUrl && !herd.feed?.error && herd.feed ? (
           <p className="mt-2 text-sm text-muted">{herd.feed.events.length === 0 ? "Keine Termine im Link." : `${herd.feed.events.length} Termine synchronisiert.`}</p>
         ) : null}
       </section>

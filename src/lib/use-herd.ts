@@ -8,14 +8,17 @@ import {
   pushMonitorFeed,
   saveBoardPatch,
 } from "./board.functions";
-import type {
-  Board,
-  BoardLook,
-  BoardSnap,
-  LiveEvent,
-  SolixNow,
-  Tools,
-  WeatherNow,
+import {
+  DEFAULT_PREFS,
+  DEFAULT_TOOLS,
+  type Board,
+  type BoardLook,
+  type BoardPrefs,
+  type BoardSnap,
+  type LiveEvent,
+  type SolixNow,
+  type Tools,
+  type WeatherNow,
 } from "./board-types";
 import { zonedParts } from "./format";
 
@@ -40,6 +43,151 @@ export type Herd = {
   refreshLive: () => Promise<void>;
   pushFeed: () => Promise<boolean>;
 };
+
+const LOCAL_SNAP_KEY = "herd.board-snap.v1";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function makeDefaultSnap(code?: string): BoardSnap {
+  const cleanCode =
+    code?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "HERD0001";
+  const now = new Date().toISOString();
+  const todayEvening = new Date();
+  todayEvening.setHours(19, 30, 0, 0);
+  if (todayEvening.getTime() < Date.now()) {
+    todayEvening.setDate(todayEvening.getDate() + 1);
+  }
+  return {
+    board: {
+      id: `local-${cleanCode.toLowerCase()}`,
+      code: cleanCode,
+      name: "Herd",
+      city: "Berlin",
+      lat: 52.52,
+      lon: 13.405,
+      tz: "Europe/Berlin",
+      icsUrl: "",
+      prefs: {
+        ...DEFAULT_PREFS,
+        tools: { ...DEFAULT_TOOLS, solix: false },
+        look: { ...DEFAULT_PREFS.look },
+        smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`,
+      },
+      createdAt: now,
+    },
+    events: [
+      {
+        id: "local-event-1",
+        boardId: `local-${cleanCode.toLowerCase()}`,
+        title: "Abendessen",
+        startsAt: todayEvening.toISOString(),
+        endsAt: null,
+        place: "Küche",
+        createdAt: now,
+      },
+    ],
+  };
+}
+
+function normalizePrefs(raw: unknown): BoardPrefs {
+  const prefs = isRecord(raw) ? (raw as BoardPrefs) : {};
+  return {
+    ...DEFAULT_PREFS,
+    ...prefs,
+    tools: {
+      ...DEFAULT_TOOLS,
+      solix: false,
+      ...(isRecord(prefs?.tools) ? prefs.tools : {}),
+    },
+    look: {
+      ...DEFAULT_PREFS.look,
+      ...(isRecord(prefs?.look) ? prefs.look : {}),
+    },
+  };
+}
+
+function normalizeSnap(raw: unknown, code?: string): BoardSnap | null {
+  if (!isRecord(raw) || !isRecord(raw.board)) return null;
+  const rawBoard = raw.board as Partial<Board>;
+  if (typeof rawBoard.id !== "string" || typeof rawBoard.code !== "string") {
+    return null;
+  }
+  const fallback = makeDefaultSnap(code ?? rawBoard.code);
+  return {
+    board: {
+      ...fallback.board,
+      ...rawBoard,
+      prefs: normalizePrefs(rawBoard.prefs),
+    },
+    events: Array.isArray(raw.events) ? raw.events : [],
+  };
+}
+
+function readLocalSnap(code?: string): BoardSnap {
+  if (typeof window !== "undefined") {
+    try {
+      const saved = window.localStorage.getItem(LOCAL_SNAP_KEY);
+      if (saved) {
+        const parsed = normalizeSnap(JSON.parse(saved), code);
+        if (parsed) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return makeDefaultSnap(code);
+}
+
+function writeLocalSnap(snap: BoardSnap): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LOCAL_SNAP_KEY, JSON.stringify(snap));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function fetchBrowserWeather(
+  lat: number | null,
+  lon: number | null,
+  tz: string,
+): Promise<WeatherNow | null> {
+  if (lat == null || lon == null) return null;
+  try {
+    const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
+    const res = await fetch(wUrl, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return null;
+    const w = (await res.json()) as {
+      current?: {
+        temperature_2m?: number;
+        weather_code?: number;
+        wind_speed_10m?: number;
+      };
+      daily?: {
+        temperature_2m_max?: number[];
+        temperature_2m_min?: number[];
+        precipitation_probability_max?: number[];
+      };
+    };
+    if (typeof w.current?.temperature_2m !== "number") return null;
+    return {
+      temp: Math.round(w.current.temperature_2m),
+      code: w.current.weather_code ?? 0,
+      wind: Math.round(w.current.wind_speed_10m ?? 0),
+      high: Math.round(
+        w.daily?.temperature_2m_max?.[0] ?? w.current.temperature_2m,
+      ),
+      low: Math.round(
+        w.daily?.temperature_2m_min?.[0] ?? w.current.temperature_2m,
+      ),
+      rainChance: w.daily?.precipitation_probability_max?.[0],
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function useNight(
   theme: "auto" | "light" | "dark",
@@ -66,15 +214,31 @@ export function useNight(
 export function useHerd(code?: string): Herd {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const localOnlyRef = useRef(false);
 
   const boardQuery = useQuery({
     queryKey: ["board", code ?? "default"],
-    queryFn: () => getBoardSnapshot({ data: { code } }),
+    queryFn: async (): Promise<BoardSnap> => {
+      try {
+        const res = await getBoardSnapshot({ data: { code } });
+        const normalized = normalizeSnap(res, code);
+        if (normalized) {
+          localOnlyRef.current = false;
+          writeLocalSnap(normalized);
+          return normalized;
+        }
+      } catch {
+        // Fallback to local board snapshot on static hosting / offline mode
+      }
+      localOnlyRef.current = true;
+      return readLocalSnap(code);
+    },
     refetchInterval: 10_000,
   });
 
-  const snap = boardQuery.data ?? null;
+  const snap = normalizeSnap(boardQuery.data, code);
   const board = snap?.board;
+  const prefs = board?.prefs ?? DEFAULT_PREFS;
 
   const liveQuery = useQuery({
     queryKey: [
@@ -84,20 +248,33 @@ export function useHerd(code?: string): Herd {
       board?.lon ?? null,
       board?.tz ?? "Europe/Berlin",
       board?.icsUrl ?? "",
-      board?.prefs.solix?.jsonUrl ?? "",
+      prefs?.solix?.jsonUrl ?? "",
     ],
     enabled: Boolean(board),
-    queryFn: () =>
-      fetchLiveStatus({
-        data: {
-          lat: board?.lat ?? null,
-          lon: board?.lon ?? null,
-          tz: board?.tz ?? "Europe/Berlin",
-          icsUrl: board?.icsUrl ?? "",
-          solixUrl: board?.prefs.solix?.jsonUrl ?? "",
-        },
-      }),
-    refetchInterval: board?.prefs.solix?.jsonUrl ? 5_000 : 120_000,
+    queryFn: async () => {
+      const lat = board?.lat ?? null;
+      const lon = board?.lon ?? null;
+      const tz = board?.tz ?? "Europe/Berlin";
+      try {
+        const res = await fetchLiveStatus({
+          data: {
+            lat,
+            lon,
+            tz,
+            icsUrl: board?.icsUrl ?? "",
+            solixUrl: prefs?.solix?.jsonUrl ?? "",
+          },
+        });
+        if (isRecord(res) && ("weather" in res || "feed" in res || "solix" in res)) {
+          return res;
+        }
+      } catch {
+        // Fallback to browser Open-Meteo weather when static hosting has no /_serverFn
+      }
+      const weather = await fetchBrowserWeather(lat, lon, tz);
+      return { weather, feed: null, solix: null };
+    },
+    refetchInterval: prefs?.solix?.jsonUrl ? 5_000 : 120_000,
   });
 
   const weather = liveQuery.data?.weather ?? null;
@@ -105,7 +282,7 @@ export function useHerd(code?: string): Herd {
   const feed = liveQuery.data?.feed ?? null;
 
   const pushFeed = useCallback(async (): Promise<boolean> => {
-    if (!board) return false;
+    if (!board || localOnlyRef.current) return false;
     try {
       const res = await pushMonitorFeed({
         data: {
@@ -131,7 +308,7 @@ export function useHerd(code?: string): Herd {
             : null,
         },
       });
-      return res.ok;
+      return Boolean(res?.ok);
     } catch {
       return false;
     }
@@ -139,12 +316,12 @@ export function useHerd(code?: string): Herd {
 
   const lastPushedRef = useRef("");
   useEffect(() => {
-    if (!board) return;
+    if (!board || localOnlyRef.current) return;
     const stamp = JSON.stringify({
-      board: board.prefs,
+      board: board?.prefs ?? DEFAULT_PREFS,
       city: board.city,
       icsUrl: board.icsUrl,
-      events: snap?.events.map((e) => `${e.id}:${e.startsAt}:${e.title}`),
+      events: (snap?.events ?? []).map((e) => `${e.id}:${e.startsAt}:${e.title}`),
       weatherTemp: weather?.temp,
       feedLen: feed?.events.length ?? 0,
       soc: solix?.soc,
@@ -158,8 +335,41 @@ export function useHerd(code?: string): Herd {
     async (patch: BoardPatch) => {
       if (!board) return;
       setError(null);
+      const applyLocalPatch = (): BoardSnap => {
+        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const curBoard = current.board;
+        const curPrefs = curBoard?.prefs ?? DEFAULT_PREFS;
+        const nextSnap: BoardSnap = {
+          ...current,
+          board: {
+            ...curBoard,
+            name: patch.name ?? curBoard.name,
+            city: patch.city ?? curBoard.city,
+            lat: patch.lat !== undefined ? patch.lat : curBoard.lat,
+            lon: patch.lon !== undefined ? patch.lon : curBoard.lon,
+            tz: patch.tz ?? curBoard.tz,
+            icsUrl: patch.icsUrl !== undefined ? patch.icsUrl : curBoard.icsUrl,
+            prefs: normalizePrefs({
+              ...curPrefs,
+              ...(patch.theme ? { theme: patch.theme } : {}),
+              ...(patch.tools ? { tools: { ...curPrefs.tools, ...patch.tools } } : {}),
+              ...(patch.look ? { look: { ...curPrefs.look, ...patch.look } } : {}),
+              ...(patch.solix ? { solix: { ...curPrefs.solix, ...patch.solix } } : {}),
+            }),
+          },
+        };
+        writeLocalSnap(nextSnap);
+        queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        return nextSnap;
+      };
+
+      if (localOnlyRef.current) {
+        applyLocalPatch();
+        return;
+      }
+
       try {
-        const updated = await saveBoardPatch({
+        const res = await saveBoardPatch({
           data: {
             boardId: board.id,
             name: patch.name,
@@ -174,9 +384,19 @@ export function useHerd(code?: string): Herd {
             solix: patch.solix,
           },
         });
-        queryClient.setQueryData(["board", code ?? "default"], updated);
-        void pushFeed();
+        const updated = normalizeSnap(res, code);
+        if (updated) {
+          writeLocalSnap(updated);
+          queryClient.setQueryData(["board", code ?? "default"], updated);
+          void pushFeed();
+          return;
+        }
+        applyLocalPatch();
       } catch (err) {
+        if (localOnlyRef.current) {
+          applyLocalPatch();
+          return;
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -184,13 +404,34 @@ export function useHerd(code?: string): Herd {
         );
       }
     },
-    [board, code, queryClient, pushFeed],
+    [board, snap, code, queryClient, pushFeed],
   );
 
   const addEvent = useCallback(
     async (title: string, startsAt: string, place: string) => {
       if (!board) return;
       setError(null);
+      if (localOnlyRef.current) {
+        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const nextSnap: BoardSnap = {
+          ...current,
+          events: [
+            ...current.events,
+            {
+              id: `local-${Date.now()}`,
+              boardId: board.id,
+              title,
+              startsAt,
+              endsAt: null,
+              place,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+        writeLocalSnap(nextSnap);
+        queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        return;
+      }
       try {
         await createBoardEvent({
           data: { boardId: board.id, title, startsAt, place },
@@ -207,13 +448,23 @@ export function useHerd(code?: string): Herd {
         );
       }
     },
-    [board, code, queryClient, pushFeed],
+    [board, snap, code, queryClient, pushFeed],
   );
 
   const removeEvent = useCallback(
     async (eventId: string) => {
       if (!board) return;
       setError(null);
+      if (localOnlyRef.current) {
+        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const nextSnap: BoardSnap = {
+          ...current,
+          events: current.events.filter((e) => e.id !== eventId),
+        };
+        writeLocalSnap(nextSnap);
+        queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        return;
+      }
       try {
         await deleteBoardEvent({ data: { boardId: board.id, eventId } });
         await queryClient.invalidateQueries({
@@ -228,7 +479,7 @@ export function useHerd(code?: string): Herd {
         );
       }
     },
-    [board, code, queryClient, pushFeed],
+    [board, snap, code, queryClient, pushFeed],
   );
 
   const refreshLive = useCallback(async () => {
@@ -236,7 +487,7 @@ export function useHerd(code?: string): Herd {
     void pushFeed();
   }, [queryClient, pushFeed]);
 
-  const feedLink = board?.prefs.smeeUrl || "";
+  const feedLink = board?.prefs?.smeeUrl || "";
 
   return {
     snap,

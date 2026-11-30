@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { mergeAgenda, manualToLive } from "./agenda";
 import {
+  DEFAULT_PREFS,
   DEFAULT_TOOLS,
   type BoardEvent,
   type BoardLook,
@@ -559,7 +560,8 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       [board.id],
     );
     const manual = manualToLive(eventsRes.rows.map(rowToEvent));
-    const look = board.prefs.look ?? {};
+    const prefs = board?.prefs ?? DEFAULT_PREFS;
+    const look: BoardLook = prefs?.look ?? DEFAULT_PREFS.look ?? {};
     const merged = mergeAgenda(
       [manual, data.feedEvents ?? []],
       board.tz,
@@ -569,7 +571,7 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
 
     let smeeUrl: string;
     try {
-      smeeUrl = assertSafeSmeeUrl(board.prefs.smeeUrl ?? "");
+      smeeUrl = assertSafeSmeeUrl(prefs?.smeeUrl ?? "");
     } catch {
       return { ok: false, apkUrl };
     }
@@ -580,9 +582,9 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       lat: board.lat,
       lon: board.lon,
       ics: board.icsUrl,
-      solixUrl: board.prefs.solix?.jsonUrl ?? "",
+      solixUrl: prefs?.solix?.jsonUrl ?? "",
       apkUrl,
-      tools: { ...DEFAULT_TOOLS, ...board.prefs.tools },
+      tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
       look: {
         ...look,
         layout: look.monitor ?? "spalte",

@@ -16,8 +16,8 @@ function Home() {
   const [anchor] = useState(() => new Date().toISOString());
   const snap = herd.snap;
   const night = useNight(
-    snap?.board.prefs.theme ?? "auto",
-    snap?.board.tz ?? "Europe/Berlin",
+    snap?.board?.prefs?.theme ?? "auto",
+    snap?.board?.tz ?? "Europe/Berlin",
   );
 
   if (mode === "remote") {
@@ -42,11 +42,11 @@ function Home() {
         <div className="min-w-0">
           <p className="kicker">Küchenmonitor</p>
           <h1 className="font-display text-3xl italic leading-tight">
-            {snap?.board.name || "Herd"}
+            {snap?.board?.name || "Herd"}
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          {snap ? (
+          {snap?.board ? (
             <div className="text-right">
               <p className="text-xs font-medium">{snap.board.city || "Küche"}</p>
               <p className="font-mono text-xs tracking-wider text-muted">
