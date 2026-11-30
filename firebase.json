@@ -5,39 +5,23 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "**/*.exe",
+      "**/*.apk",
+      "**/*.apk.idsig",
+      "**/*.sh",
+      "**/*.bat",
+      "**/*.wasm",
+      "**/*.bin",
+      "**/*.dll",
+      "**/*.msi",
+      "**/*.dmg",
+      "**/*.deb",
+      "**/*.rpm",
+      "**/*.so",
+      "**/*.dylib"
     ],
     "headers": [
-      {
-        "source": "/herd-monitor.apk",
-        "headers": [
-          { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-          { "key": "Content-Disposition", "value": "attachment; filename=\"herd-monitor.apk\"" },
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "X-Content-Type-Options", "value": "nosniff" }
-        ]
-      },
-      {
-        "source": "/apk",
-        "headers": [
-          { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-          { "key": "Content-Disposition", "value": "attachment; filename=\"herd-monitor.apk\"" },
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "X-Content-Type-Options", "value": "nosniff" }
-        ]
-      },
-      {
-        "source": "/apk/**",
-        "headers": [
-          { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-          { "key": "Content-Disposition", "value": "attachment; filename=\"herd-monitor.apk\"" },
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "X-Content-Type-Options", "value": "nosniff" }
-        ]
-      },
       {
         "source": "/assets/**",
         "headers": [
@@ -46,14 +30,6 @@
       }
     ],
     "rewrites": [
-      {
-        "source": "/apk",
-        "destination": "/herd-monitor.apk"
-      },
-      {
-        "source": "/apk/**",
-        "destination": "/herd-monitor.apk"
-      },
       {
         "source": "**",
         "destination": "/index.html"

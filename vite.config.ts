@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
@@ -92,6 +92,15 @@ function apkPlugin(): Plugin {
       res.statusCode = 405;
       res.setHeader("content-type", "text/plain; charset=utf-8");
       res.end(Buffer.from("Method Not Allowed"));
+      return;
+    }
+    if (!existsSync(file)) {
+      res.statusCode = 302;
+      res.setHeader(
+        "location",
+        "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk",
+      );
+      res.end();
       return;
     }
     const body = readFileSync(file);

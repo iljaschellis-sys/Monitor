@@ -5,7 +5,7 @@ import { SolixViz } from "@/components/solix-viz";
 import { fetchCities } from "@/lib/board.functions";
 import type { BlockId, BlockSize, CityHit, Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
-import { mintApkLink } from "@/lib/apk-link.functions";
+import { APK_RELEASE_URL, mintApkLink } from "@/lib/apk-link.functions";
 import { BLOCKS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
 import { STOCK_THEMES } from "@/lib/stock";
 import type { Herd } from "@/lib/use-herd";
@@ -110,21 +110,15 @@ function FireTvLink({
   code: string;
   onPush: () => Promise<boolean>;
 }) {
-  const [apk, setApk] = useState("");
-  const [apkError, setApkError] = useState<string | null>(null);
+  const [apk, setApk] = useState(APK_RELEASE_URL);
   const [copied, setCopied] = useState<"link" | "apk" | null>(null);
   const [pushState, setPushState] = useState<"idle" | "sending" | "sent" | "err">("idle");
 
-  const loadApk = () => {
-    if (!boardId || !code) return;
-    setApkError(null);
-    void mintApkLink({ data: { boardId, code } })
-      .then((result) => setApk(result.url))
-      .catch(() => setApkError("Öffentlicher Link gerade nicht erreichbar."));
-  };
-
   useEffect(() => {
-    loadApk();
+    if (!boardId || !code) return;
+    void mintApkLink({ data: { boardId, code } })
+      .then((result) => setApk(result.url || APK_RELEASE_URL))
+      .catch(() => setApk(APK_RELEASE_URL));
   }, [boardId, code]);
 
   const copy = (text: string, which: "link" | "apk") => {
@@ -159,15 +153,15 @@ function FireTvLink({
       </div>
       <p className="kicker mb-2 mt-5">Dein APK-Link</p>
       <p className="text-pretty text-sm text-muted">Dieser Link gehört zu deiner Küche und bleibt nach jedem Update gleich. Auf dem Stick: Zurück-Taste (wo der Link eingetragen wird), dann „App aktualisieren“.</p>
-      {apk ? <p className="mt-2 break-all text-sm font-medium">{apk}</p> : <p className="mt-2 text-sm text-muted">{apkError ?? "Link wird erzeugt …"}</p>}
-      <button type="button" className="btn mt-3" disabled={!apk} onClick={() => copy(apk, "apk")}>
-        {copied === "apk" ? "Kopiert" : "APK-Link kopieren"}
-      </button>
-      {apkError ? (
-        <button type="button" className="btn btn-ghost mt-2" onClick={loadApk}>
-          Nochmal versuchen
+      <p className="mt-2 break-all text-sm font-medium">{apk}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={apk} className="btn" rel="noopener noreferrer" download="herd-monitor.apk">
+          APK herunterladen
+        </a>
+        <button type="button" className="btn btn-ghost" onClick={() => copy(apk, "apk")}>
+          {copied === "apk" ? "Kopiert" : "APK-Link kopieren"}
         </button>
-      ) : null}
+      </div>
     </section>
   );
 }
