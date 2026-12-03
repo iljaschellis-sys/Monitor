@@ -53,6 +53,7 @@ const LOOK_SCHEMA = z
         "frei",
       ])
       .optional(),
+    trioBlock: z.boolean().optional(),
     slots: z
       .object({
         clock: SLOT_SCHEMA.optional(),

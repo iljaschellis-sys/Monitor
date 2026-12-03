@@ -36,6 +36,7 @@ export const DEFAULT_PREFS: BoardPrefs = {
   tools: { ...DEFAULT_TOOLS },
   look: {
     monitor: "spalte",
+    trioBlock: false,
     days: 2,
     allDay: true,
     photoPlace: "off",
@@ -136,6 +137,7 @@ export type DesignVariation =
 
 export type BoardLook = {
   monitor?: MonitorLayout;
+  trioBlock?: boolean;
   slots?: Partial<Slots>;
   solixChart?: SolixChart;
   photoPlace?: "off" | "background";

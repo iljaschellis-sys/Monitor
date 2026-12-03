@@ -49,7 +49,7 @@ function Home() {
         />
       ) : null}
 
-      <div className="fixed top-5 right-5 z-30 flex items-center gap-2">
+      <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
         <div className="relative">
           <button
             type="button"
@@ -66,7 +66,7 @@ function Home() {
             <div
               role="menu"
               aria-label="Design-Variationen"
-              className="card absolute right-0 mt-2 w-72 p-2 shadow-xl"
+              className="card absolute right-0 bottom-full mb-2 w-72 p-2 shadow-xl"
             >
               <p className="kicker px-2 py-1.5">Design-Variation</p>
               <div className="mt-1 flex flex-col gap-1">

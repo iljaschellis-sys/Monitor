@@ -105,6 +105,7 @@ export function MonitorView({
         : "";
   const layout = normalizeMonitor(look?.monitor);
   const stageLayout = layout === "frei" ? "spalte" : layout;
+  const trioBlock = look?.trioBlock === true;
   const variation = normalizeVariation(look?.surface);
   const slots = normalizeSlots(look?.slots);
   const chart = normalizeSolixChart(look?.solixChart);
@@ -131,70 +132,58 @@ export function MonitorView({
       }
     : undefined;
 
-  if (stageLayout === "spalte") {
+  if (trioBlock) {
+    const showTrioHeader = tools.clock || tools.date || tools.weather;
+    const singleBody = !(tools.calendar && tools.solix);
     return (
       <div className={stageClass} data-variation={variation} style={stageStyle}>
         {locked ? <SilkAwake /> : null}
-        <div className="ed-split">
-          <main
-            className="ed-hero"
-            style={photo ? { background: "transparent" } : undefined}
-          >
-            <div className="ed-meta-label">
-              <Clock3 className="size-3" />
-              Aktuelle Zeit
-            </div>
+        <div className="ed-trio-stage">
+          {showTrioHeader ? (
+            <header className="ed-trio-block">
+              {tools.clock ? (
+                <div className={cn("ed-trio-item ed-trio-clock", sizeOf("clock"))}>
+                  <LiveClock
+                    tz={tz}
+                    anchor={anchor}
+                    hour12={hour12}
+                    seconds={showSeconds}
+                  />
+                </div>
+              ) : null}
 
-            {tools.clock ? (
-              <div className={cn("ed-hero-time-wrap", sizeOf("clock"))}>
-                <LiveClock
-                  tz={tz}
-                  anchor={anchor}
-                  hour12={hour12}
-                  seconds={showSeconds}
-                />
-              </div>
-            ) : (
-              <div />
-            )}
-
-            <div className="ed-hero-footer">
               {tools.date ? (
-                <div className={sizeOf("date")}>
-                  <div className="ed-meta-label">Datum</div>
+                <div className={cn("ed-trio-item ed-trio-date", sizeOf("date"))}>
                   <h1 className="ed-hero-date" suppressHydrationWarning>
                     {dateLabel}
                   </h1>
+                  <div className="ed-meta-label">
+                    {board.city || "Küche"} · Küchenmonitor
+                  </div>
                 </div>
-              ) : (
-                <div />
-              )}
-              <div className="text-right self-end">
-                <div className="ed-meta-label justify-end">
-                  {board.city || "Küche"} · Küchenmonitor
+              ) : null}
+
+              {tools.weather ? (
+                <div className={cn("ed-trio-item ed-trio-weather", sizeOf("weather"))}>
+                  <EditorialWeather
+                    weather={herd.weather}
+                    city={board.city}
+                    compact
+                  />
                 </div>
-              </div>
-            </div>
-          </main>
+              ) : null}
+            </header>
+          ) : (
+            <div />
+          )}
 
-          <aside
-            className="ed-sidebar"
-            style={
-              photo
-                ? { background: "rgba(22, 20, 18, 0.84)", backdropFilter: "blur(14px)" }
-                : undefined
-            }
-          >
-            {tools.weather ? (
-              <section className={cn("ed-sidebar-block", sizeOf("weather"))}>
-                <div className="ed-meta-label">Wetter</div>
-                <EditorialWeather weather={herd.weather} city={board.city} />
-              </section>
-            ) : null}
-
+          <div className={cn("ed-trio-body", singleBody && "ed-trio-single")}>
             {tools.calendar ? (
-              <section className={cn("ed-sidebar-block", sizeOf("calendar"))}>
-                <div className="ed-meta-label">Kommende Termine</div>
+              <section className={cn("ed-zone ed-zone-cal", sizeOf("calendar"))}>
+                <div className="ed-meta-label">
+                  <CalendarDays className="size-3" />
+                  Kommende Termine
+                </div>
                 {agenda.length === 0 ? (
                   <div className="ed-loading-state">
                     {herd.feed?.error ?? "Keine kommenden Termine"}
@@ -205,14 +194,123 @@ export function MonitorView({
                     timeZone={tz}
                     now={now}
                     hour12={hour12}
+                    wide
                   />
                 )}
               </section>
             ) : null}
 
             {tools.solix ? (
-              <section className={cn("ed-sidebar-block", sizeOf("solix"))}>
-                <div className="ed-meta-label">Energie · Solix</div>
+              <section className={cn("ed-zone ed-zone-solix", sizeOf("solix"))}>
+                <div className="ed-meta-label">
+                  <SunMedium className="size-3" />
+                  Energie · Solix
+                </div>
+                {!herd.solix?.ok ? (
+                  <div className="ed-loading-state">
+                    {herd.solix?.error ?? solixEmptyText}
+                  </div>
+                ) : (
+                  <div className="ed-solix-card">
+                    {chart === "fluss" ? (
+                      <SolixFlow now={herd.solix} />
+                    ) : (
+                      <SolixViz now={herd.solix} chart={chart} />
+                    )}
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (stageLayout === "spalte") {
+    return (
+      <div className={stageClass} data-variation={variation} style={stageStyle}>
+        {locked ? <SilkAwake /> : null}
+        <div className="ed-split">
+          <main
+            className="ed-hero"
+            style={photo ? { background: "transparent" } : undefined}
+          >
+            <div className="ed-hero-head">
+              <div className="ed-meta-label">
+                <Clock3 className="size-3" />
+                {board.city || "Küche"} · Küchenmonitor
+              </div>
+
+              {tools.clock ? (
+                <div className={cn("ed-hero-time-wrap", sizeOf("clock"))}>
+                  <LiveClock
+                    tz={tz}
+                    anchor={anchor}
+                    hour12={hour12}
+                    seconds={showSeconds}
+                  />
+                </div>
+              ) : null}
+
+              {tools.date ? (
+                <div className={sizeOf("date")}>
+                  <h1 className="ed-hero-date" suppressHydrationWarning>
+                    {dateLabel}
+                  </h1>
+                </div>
+              ) : null}
+            </div>
+
+            {tools.weather ? (
+              <section className={cn("ed-hero-weather", sizeOf("weather"))}>
+                <div className="ed-meta-label">
+                  <CloudSun className="size-3" />
+                  Wetter
+                </div>
+                <EditorialWeather weather={herd.weather} city={board.city} />
+              </section>
+            ) : (
+              <div />
+            )}
+          </main>
+
+          <aside
+            className="ed-sidebar"
+            style={
+              photo
+                ? { background: "rgba(22, 20, 18, 0.84)", backdropFilter: "blur(14px)" }
+                : undefined
+            }
+          >
+            {tools.calendar ? (
+              <section className={cn("ed-sidebar-block ed-sidebar-cal", sizeOf("calendar"))}>
+                <div className="ed-meta-label">
+                  <CalendarDays className="size-3" />
+                  Kommende Termine
+                </div>
+                {agenda.length === 0 ? (
+                  <div className="ed-loading-state">
+                    {herd.feed?.error ?? "Keine kommenden Termine"}
+                  </div>
+                ) : (
+                  <EditorialAgenda
+                    events={agenda}
+                    timeZone={tz}
+                    now={now}
+                    hour12={hour12}
+                    wide
+                  />
+                )}
+              </section>
+            ) : null}
+
+            {tools.solix ? (
+              <section className={cn("ed-sidebar-block ed-sidebar-solix", sizeOf("solix"))}>
+                <div className="ed-meta-label">
+                  <SunMedium className="size-3" />
+                  Energie · Solix
+                </div>
                 {!herd.solix?.ok ? (
                   <div className="ed-loading-state">
                     {herd.solix?.error ?? solixEmptyText}
@@ -233,6 +331,8 @@ export function MonitorView({
       </div>
     );
   }
+
+  const wideCal = ["leiste", "buehne", "woche", "notiz", "rahmen"].includes(stageLayout);
 
   return (
     <div className={stageClass} data-variation={variation} style={stageStyle}>
@@ -309,6 +409,7 @@ export function MonitorView({
                 timeZone={tz}
                 now={now}
                 hour12={hour12}
+                wide={wideCal}
               />
             )}
           </section>
@@ -321,16 +422,16 @@ export function MonitorView({
 function EditorialWeather({
   weather,
   city,
+  compact,
 }: {
   weather: Herd["weather"];
   city: string;
+  compact?: boolean;
 }) {
   if (!weather) {
     return (
       <div className="ed-weather-details">
-        <span className="ed-weather-city">{city || "Berlin"}</span>
-        <br />
-        Wetterdaten werden geladen …
+        <span className="ed-weather-city">{city || "Berlin"}</span> · Wetter wird geladen …
       </div>
     );
   }
@@ -341,12 +442,21 @@ function EditorialWeather({
         <WeatherMark code={weather.code} className="ed-wmark" />
       </div>
       <div className="ed-weather-details tabular-nums">
-        <span className="ed-weather-city">{city || "Berlin"}</span>
-        <br />
-        {weatherLabel(weather.code)} · {weather.low}°–{weather.high}°
-        <br />
-        {weather.wind} km/h Wind
-        {weather.rainChance != null ? ` · ${weather.rainChance}% Regen` : ""}
+        {compact ? (
+          <>
+            <span className="ed-weather-city">{weatherLabel(weather.code)}</span> · {weather.low}°–{weather.high}°
+            <br />
+            {weather.wind} km/h Wind
+            {weather.rainChance != null ? ` · ${weather.rainChance}% Regen` : ""}
+          </>
+        ) : (
+          <>
+            <span className="ed-weather-city">{city || "Berlin"}</span> · {weatherLabel(weather.code)}
+            <br />
+            {weather.low}°–{weather.high}° · {weather.wind} km/h
+            {weather.rainChance != null ? ` · ${weather.rainChance}% Regen` : ""}
+          </>
+        )}
       </div>
     </div>
   );
@@ -388,11 +498,13 @@ function EditorialAgenda({
   timeZone,
   now,
   hour12,
+  wide,
 }: {
   events: LiveEvent[];
   timeZone: string;
   now: Date;
   hour12: boolean;
+  wide?: boolean;
 }) {
   const today = zonedParts(timeZone, now).ymd;
   const tomorrow = addDaysYmd(today, 1);
@@ -434,63 +546,65 @@ function EditorialAgenda({
       return !Number.isNaN(start.getTime()) && start.getTime() >= now.getTime();
     }) ?? upcoming[0];
 
+  const orderedDays = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  const useMultiDayCols = Boolean(wide && orderedDays.length >= 2);
+  const useSingleDayCols = Boolean(wide && orderedDays.length === 1 && orderedDays[0][1].length >= 4);
+
   return (
-    <div className="ed-agenda-list">
-      {[...groups.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([ymd, items]) => {
-          const date = new Date(
-            Number(ymd.slice(0, 4)),
-            Number(ymd.slice(5, 7)) - 1,
-            Number(ymd.slice(8, 10)),
-          );
-          const name =
-            ymd === today
-              ? "Heute"
-              : ymd === tomorrow
-                ? "Morgen"
-                : format(date, "EEEE", { locale: de });
-          const fullDate = format(date, "dd MMM yyyy", { locale: de });
-          const ordered = [...items].sort(
-            (a, b) =>
-              eventSortKey(a, timeZone) - eventSortKey(b, timeZone) ||
-              a.title.localeCompare(b.title),
-          );
-          return (
-            <div key={ymd} className="ed-agenda-day">
-              <div className="ed-day-title">
-                <h3>{name}</h3>
-                <span className="ed-meta-label tabular-nums">{fullDate}</span>
-              </div>
-              <div>
-                {ordered.map((event) => {
-                  const allDay =
-                    event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
-                  const next =
-                    Boolean(nextKey) &&
-                    event.id === nextKey.id &&
-                    event.source === nextKey.source &&
-                    event.start === nextKey.start;
-                  return (
-                    <div
-                      key={`${event.source}-${event.id}-${event.start}`}
-                      className={cn(
-                        "ed-event-row",
-                        next && "ed-event-row-next",
-                      )}
-                    >
-                      <span className="ed-event-time">
-                        {allDay ? "Ganztägig" : clockOf(event, timeZone, hour12)}
-                      </span>
-                      <span className="ed-event-name">{event.title}</span>
-                      {next ? <span className="ed-next-pill">Nächster</span> : null}
-                    </div>
-                  );
-                })}
-              </div>
+    <div className={cn("ed-agenda-list", useMultiDayCols && "ed-agenda-multi")}>
+      {orderedDays.map(([ymd, items]) => {
+        const date = new Date(
+          Number(ymd.slice(0, 4)),
+          Number(ymd.slice(5, 7)) - 1,
+          Number(ymd.slice(8, 10)),
+        );
+        const name =
+          ymd === today
+            ? "Heute"
+            : ymd === tomorrow
+              ? "Morgen"
+              : format(date, "EEEE", { locale: de });
+        const fullDate = format(date, "dd. MMM", { locale: de });
+        const ordered = [...items].sort(
+          (a, b) =>
+            eventSortKey(a, timeZone) - eventSortKey(b, timeZone) ||
+            a.title.localeCompare(b.title),
+        );
+        return (
+          <div key={ymd} className="ed-agenda-day">
+            <div className="ed-day-title">
+              <h3>{name}</h3>
+              <span className="ed-meta-label tabular-nums">{fullDate}</span>
             </div>
-          );
-        })}
+            <div className={cn("ed-day-events", useSingleDayCols && "ed-day-events-2col")}>
+              {ordered.map((event) => {
+                const allDay =
+                  event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
+                const next =
+                  Boolean(nextKey) &&
+                  event.id === nextKey.id &&
+                  event.source === nextKey.source &&
+                  event.start === nextKey.start;
+                return (
+                  <div
+                    key={`${event.source}-${event.id}-${event.start}`}
+                    className={cn(
+                      "ed-event-row",
+                      next && "ed-event-row-next",
+                    )}
+                  >
+                    <span className="ed-event-time">
+                      {allDay ? "Tag" : clockOf(event, timeZone, hour12)}
+                    </span>
+                    <span className="ed-event-name">{event.title}</span>
+                    {next ? <span className="ed-next-tag">Nächster</span> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

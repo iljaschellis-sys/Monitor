@@ -374,9 +374,11 @@ function LookPane({ herd }: { herd: Herd }) {
   const variationId = normalizeVariation(look?.surface);
   const variationName =
     DESIGN_VARIATIONS.find((item) => item.id === variationId)?.name ?? "Editorial";
+  const trioBlock = look?.trioBlock === true;
   const layoutId = normalizeMonitor(look?.monitor);
-  const layoutName =
-    MONITOR_LAYOUTS.find((item) => item.id === layoutId)?.name ?? "Spalte";
+  const layoutName = trioBlock
+    ? "Ein Block"
+    : (MONITOR_LAYOUTS.find((item) => item.id === layoutId)?.name ?? "Spalte");
 
   return (
     <div className="flex flex-col gap-3">
@@ -419,11 +421,38 @@ function LookPane({ herd }: { herd: Herd }) {
         </div>
       </section>
       <section className="card p-4">
+        <p className="kicker">Uhr · Datum · Wetter</p>
+        <p className="mt-2 text-sm text-muted">
+          Kompakt getrennt im Raster oder gemeinsam in einer schlanken Kopfzeile für maximalen Platz bei Kalender &amp; Solix.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={cn("chip", !trioBlock && "chip-on")}
+            onClick={() => void herd.saveBoard({ look: { trioBlock: false } })}
+          >
+            Einzeln (kompakt)
+          </button>
+          <button
+            type="button"
+            className={cn("chip", trioBlock && "chip-on")}
+            onClick={() => void herd.saveBoard({ look: { trioBlock: true } })}
+          >
+            Als ein Block
+          </button>
+        </div>
+      </section>
+      <section className="card p-4">
         <p className="kicker">Anordnung</p>
         <p className="mt-2 text-sm text-muted">Zwölf Anordnungen. Die Vorschau und der Stick wechseln sofort.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {MONITOR_LAYOUTS.filter((item) => item.id !== "frei").map((item) => (
-            <button key={item.id} type="button" className={cn("chip", normalizeMonitor(look?.monitor) === item.id && "chip-on")} onClick={() => void herd.saveBoard({ look: { monitor: item.id } })}>
+            <button
+              key={item.id}
+              type="button"
+              className={cn("chip", !trioBlock && normalizeMonitor(look?.monitor) === item.id && "chip-on")}
+              onClick={() => void herd.saveBoard({ look: { monitor: item.id, trioBlock: false } })}
+            >
               {item.name}
             </button>
           ))}
