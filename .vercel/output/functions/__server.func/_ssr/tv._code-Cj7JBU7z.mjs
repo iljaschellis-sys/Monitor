@@ -1,8 +1,8 @@
 import { o as __toESM } from "../_runtime.mjs";
 import { a as require_react, i as require_jsx_runtime } from "../_libs/react+tanstack__react-query.mjs";
-import { o as useHerd, t as MonitorView } from "./use-herd-Bkx4Z2Wb.mjs";
-import { n as Route } from "./router-Bn8t9ptQ.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/tv._code-S-6K6wR8.js
+import { o as useHerd, t as MonitorView } from "./use-herd-B817N-zg.mjs";
+import { n as Route } from "./router-Vxz0JwvL.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/tv._code-Cj7JBU7z.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function TvMonitor() {

@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-// node_modules/.nitro/vite/services/ssr/assets/url-safety.server-BxpBBUG6.js
+// node_modules/.nitro/vite/services/ssr/assets/url-safety.server-vSdBG1fm.js
 var BLOCKED_HOSTNAMES = /* @__PURE__ */ new Set([
 	"localhost",
 	"localhost.localdomain",
@@ -77,7 +77,7 @@ function hasControlChar(value) {
 function normalizePublicUrlSyntax(rawUrl, options = {}) {
 	const trimmed = rawUrl.trim();
 	if (!trimmed || trimmed.length > 2048 || hasControlChar(trimmed) || /\s/.test(trimmed)) throw new Error("Ungültige URL.");
-	const normalized = options.allowWebcal ? trimmed.replace(/^webcal:\/\//i, "https://") : trimmed;
+	const normalized = options.allowWebcal ? trimmed.replace(/^webcals?:\/\//i, "https://") : trimmed;
 	let parsed;
 	try {
 		parsed = new URL(normalized);

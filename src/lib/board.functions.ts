@@ -409,7 +409,7 @@ export const fetchLiveStatus = createServerFn({ method: "GET" })
               error: `Kalender nicht erreichbar (${fetched.status}).`,
             };
           } else {
-            feed = { events: parseIcsEvents(fetched.text) };
+            feed = { events: parseIcsEvents(fetched.text, safeTz) };
           }
         } catch (err) {
           feed = {

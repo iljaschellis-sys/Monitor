@@ -1,7 +1,7 @@
 import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
 import { c as manualToLive, l as mergeAgenda, n as DEFAULT_PREFS, r as DEFAULT_TOOLS } from "./agenda-_pj72pI6.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.functions-Ur5l6Ft5.js
+// node_modules/.nitro/vite/services/ssr/assets/board.functions-CYeeJdI4.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -99,7 +99,7 @@ var getBoardSnapshot_createServerFn_handler = createServerRpc({
 }, (opts) => getBoardSnapshot.__executeServer(opts));
 var getBoardSnapshot = createServerFn({ method: "GET" }).validator(object({ code: string().max(32).optional() })).handler(getBoardSnapshot_createServerFn_handler, async ({ data }) => {
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-DhbQU9K8.mjs");
+	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-BY03i7km.mjs");
 	let row;
 	if (data.code) {
 		const res = await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [data.code]);
@@ -137,8 +137,8 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-DhbQU9K8.mjs");
-	const { assertSafePublicUrl } = await import("./url-safety.server-BxpBBUG6.mjs");
+	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-BY03i7km.mjs");
+	const { assertSafePublicUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
 	if (!row) throw new Error("Board nicht gefunden.");
 	if (data.tz !== void 0 && !isValidTimeZone(data.tz)) throw new Error("Ungültige Zeitzone.");
@@ -283,8 +283,8 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 	icsUrl: string().max(2048),
 	solixUrl: string().max(2048)
 })).handler(fetchLiveStatus_createServerFn_handler, async ({ data }) => {
-	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-DhbQU9K8.mjs");
-	const { safeFetchPublicText } = await import("./url-safety.server-BxpBBUG6.mjs");
+	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-BY03i7km.mjs");
+	const { safeFetchPublicText } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const safeTz = isValidTimeZone(data.tz) ? data.tz : "Europe/Berlin";
 	let weather = null;
 	if (data.lat != null && data.lon != null) try {
@@ -316,7 +316,7 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 			events: [],
 			error: `Kalender nicht erreichbar (${fetched.status}).`
 		};
-		else feed = { events: parseIcsEvents(fetched.text) };
+		else feed = { events: parseIcsEvents(fetched.text, safeTz) };
 	} catch (err) {
 		feed = {
 			events: [],
@@ -424,10 +424,10 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-DhbQU9K8.mjs");
+	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-BY03i7km.mjs");
 	const { buildPermanentApkUrl } = await import("./apk-link.functions-D6JlWyNf.mjs");
 	const { resolveRequestOrigin } = await import("./apk-origin.server-Bve6vwr3.mjs");
-	const { assertSafeSmeeUrl } = await import("./url-safety.server-BxpBBUG6.mjs");
+	const { assertSafeSmeeUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
 	if (!row) return {
 		ok: false,

@@ -24,6 +24,7 @@ import {
   type WeatherNow,
 } from "./board-types";
 import { zonedParts } from "./format";
+import { normalizeIcsUrl, parseIcsEvents } from "./ics";
 import {
   normalizeMonitor,
   normalizeSlots,
@@ -138,6 +139,10 @@ function normalizeSnap(raw: unknown, code?: string): BoardSnap | null {
     board: {
       ...fallback.board,
       ...rawBoard,
+      icsUrl:
+        typeof rawBoard.icsUrl === "string"
+          ? normalizeIcsUrl(rawBoard.icsUrl)
+          : fallback.board.icsUrl,
       prefs,
     },
     events: Array.isArray(raw.events) ? raw.events : [],
@@ -272,6 +277,38 @@ async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
   }
 }
 
+async function fetchBrowserIcs(
+  rawUrl: string,
+  tz: string,
+): Promise<{ events: LiveEvent[]; error?: string } | null> {
+  const clean = normalizeIcsUrl(rawUrl);
+  if (!clean) return null;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return {
+        events: [],
+        error: "Bitte einen gültigen iCloud- oder HTTPS-Kalenderlink eingeben.",
+      };
+    }
+    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) {
+      return {
+        events: [],
+        error: `Kalender antwortet mit Status ${res.status}.`,
+      };
+    }
+    const text = await res.text();
+    return { events: parseIcsEvents(text, tz) };
+  } catch {
+    return {
+      events: [],
+      error:
+        "iCloud-Kalender wird direkt auf dem Fire TV Stick geladen (im Browser wegen Apple-CORS blockiert).",
+    };
+  }
+}
+
 export async function searchBrowserCities(queryText: string): Promise<CityHit[]> {
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryText)}&count=6&language=de&format=json`;
@@ -341,7 +378,7 @@ function buildDirectFeedPayload(
     city: board.city,
     lat: board.lat,
     lon: board.lon,
-    ics: board.icsUrl,
+    ics: normalizeIcsUrl(board.icsUrl ?? ""),
     solixUrl: prefs?.solix?.jsonUrl ?? "",
     apkUrl: APK_RELEASE_URL,
     theme: prefs?.theme ?? "auto",
@@ -496,11 +533,7 @@ export function useHerd(
         ? await fetchBrowserSolix(prefs.solix.jsonUrl)
         : null;
       const feed = board?.icsUrl?.trim()
-        ? {
-            events: [],
-            error:
-              "iCloud-Kalender wird direkt auf dem Fire TV Stick geladen (im Browser wegen Apple-CORS blockiert).",
-          }
+        ? await fetchBrowserIcs(board.icsUrl, tz)
         : null;
       return { weather, feed, solix };
     },
@@ -665,7 +698,10 @@ export function useHerd(
               lat: typeof body.lat === "number" ? body.lat : prev.board.lat,
               lon: typeof body.lon === "number" ? body.lon : prev.board.lon,
               tz: typeof body.tz === "string" ? body.tz : prev.board.tz,
-              icsUrl: typeof body.ics === "string" ? body.ics : prev.board.icsUrl,
+              icsUrl:
+                typeof body.ics === "string"
+                  ? normalizeIcsUrl(body.ics)
+                  : prev.board.icsUrl,
               prefs: normalizePrefs({
                 ...prev.board.prefs,
                 theme:
@@ -763,7 +799,10 @@ export function useHerd(
             lat: patch.lat !== undefined ? patch.lat : curBoard.lat,
             lon: patch.lon !== undefined ? patch.lon : curBoard.lon,
             tz: patch.tz ?? curBoard.tz,
-            icsUrl: patch.icsUrl !== undefined ? patch.icsUrl : curBoard.icsUrl,
+            icsUrl:
+              patch.icsUrl !== undefined
+                ? normalizeIcsUrl(patch.icsUrl)
+                : curBoard.icsUrl,
             prefs: normalizePrefs({
               ...curPrefs,
               ...(patch.smeeUrl ? { smeeUrl: patch.smeeUrl } : {}),

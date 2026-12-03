@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { manualToLive } from "@/lib/agenda";
 import { eventSortKey } from "@/lib/format";
 import { HERD_APK_BASE64 } from "@/lib/herd-apk";
+import { normalizeIcsUrl } from "@/lib/ics";
 import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
 import { STOCK_THEMES } from "@/lib/stock";
 import { searchBrowserCities, type Herd } from "@/lib/use-herd";
@@ -623,8 +624,19 @@ function MorePane({ herd }: { herd: Herd }) {
       </section>
       <section className="card p-4">
         <p className="kicker">Kalender</p>
-        <input className="field mt-3" value={ics} placeholder="Öffentlicher iCloud-Link" onChange={(event) => setIcs(event.target.value)} />
-        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ icsUrl: ics }).then(() => herd.refreshLive())}>
+        <p className="mt-2 text-pretty text-sm text-muted">
+          Öffentlichen iCloud-Link (<code>webcal://</code> oder <code>https://</code>) einfügen. <code>webcal://</code> wird automatisch zu <code>https://</code> umgewandelt.
+        </p>
+        <input className="field mt-3" value={ics} placeholder="webcal://p...-caldav.icloud.com/published/2/..." onChange={(event) => setIcs(event.target.value)} />
+        <button
+          type="button"
+          className="btn mt-3"
+          onClick={() => {
+            const clean = normalizeIcsUrl(ics);
+            setIcs(clean);
+            void herd.saveBoard({ icsUrl: clean }).then(() => herd.refreshLive());
+          }}
+        >
           Kalender speichern
         </button>
         {herd.feed?.error ? (

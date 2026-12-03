@@ -94,7 +94,7 @@ export function normalizePublicUrlSyntax(
     throw new Error("Ungültige URL.");
   }
   const normalized = options.allowWebcal
-    ? trimmed.replace(/^webcal:\/\//i, "https://")
+    ? trimmed.replace(/^webcals?:\/\//i, "https://")
     : trimmed;
   let parsed: URL;
   try {

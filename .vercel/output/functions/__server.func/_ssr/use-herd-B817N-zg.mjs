@@ -3,6 +3,7 @@ import { t as createServerFn } from "./ssr.mjs";
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
 import { a as eventSortKey, c as manualToLive, d as weatherLabel, f as zonedParts, i as addDaysYmd, l as mergeAgenda, n as DEFAULT_PREFS, o as eventYmd, r as DEFAULT_TOOLS, s as isUpcoming, t as APK_RELEASE_URL, u as pad2 } from "./agenda-_pj72pI6.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
+import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-C9RuNdgy.mjs";
 import { c as normalizeSolixChart, l as normalizeVariation, o as normalizeMonitor, s as normalizeSlots } from "./look-BA4VzqI4.mjs";
 import { n as stockTheme } from "./stock-CJui9mDw.mjs";
 import { a as require_react, i as require_jsx_runtime, r as useQueryClient, t as useQuery } from "../_libs/react+tanstack__react-query.mjs";
@@ -10,7 +11,7 @@ import { C as ArrowUpFromLine, S as BatteryMedium, _ as CloudFog, a as SunMedium
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-Bkx4Z2Wb.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-B817N-zg.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
@@ -1706,6 +1707,7 @@ function normalizeSnap(raw, code) {
 		board: {
 			...fallback.board,
 			...rawBoard,
+			icsUrl: typeof rawBoard.icsUrl === "string" ? normalizeIcsUrl(rawBoard.icsUrl) : fallback.board.icsUrl,
 			prefs
 		},
 		events: Array.isArray(raw.events) ? raw.events : []
@@ -1806,6 +1808,29 @@ async function fetchBrowserSolix(rawUrl) {
 		};
 	}
 }
+async function fetchBrowserIcs(rawUrl, tz) {
+	const clean = normalizeIcsUrl(rawUrl);
+	if (!clean) return null;
+	try {
+		const parsed = new URL(clean);
+		if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return {
+			events: [],
+			error: "Bitte einen gültigen iCloud- oder HTTPS-Kalenderlink eingeben."
+		};
+		const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(6e3) });
+		if (!res.ok) return {
+			events: [],
+			error: `Kalender antwortet mit Status ${res.status}.`
+		};
+		const text = await res.text();
+		return { events: parseIcsEvents(text, tz) };
+	} catch {
+		return {
+			events: [],
+			error: "iCloud-Kalender wird direkt auf dem Fire TV Stick geladen (im Browser wegen Apple-CORS blockiert)."
+		};
+	}
+}
 async function searchBrowserCities(queryText) {
 	try {
 		const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryText)}&count=6&language=de&format=json`;
@@ -1845,7 +1870,7 @@ function buildDirectFeedPayload(snap, weather, feedEvents, solix) {
 		city: board.city,
 		lat: board.lat,
 		lon: board.lon,
-		ics: board.icsUrl,
+		ics: normalizeIcsUrl(board.icsUrl ?? ""),
 		solixUrl: prefs?.solix?.jsonUrl ?? "",
 		apkUrl: APK_RELEASE_URL,
 		theme: prefs?.theme ?? "auto",
@@ -1951,10 +1976,7 @@ function useHerd(code, options) {
 			const solix = prefs?.solix?.jsonUrl ? await fetchBrowserSolix(prefs.solix.jsonUrl) : null;
 			return {
 				weather,
-				feed: board?.icsUrl?.trim() ? {
-					events: [],
-					error: "iCloud-Kalender wird direkt auf dem Fire TV Stick geladen (im Browser wegen Apple-CORS blockiert)."
-				} : null,
+				feed: board?.icsUrl?.trim() ? await fetchBrowserIcs(board.icsUrl, tz) : null,
 				solix
 			};
 		},
@@ -2078,7 +2100,7 @@ function useHerd(code, options) {
 							lat: typeof body.lat === "number" ? body.lat : prev.board.lat,
 							lon: typeof body.lon === "number" ? body.lon : prev.board.lon,
 							tz: typeof body.tz === "string" ? body.tz : prev.board.tz,
-							icsUrl: typeof body.ics === "string" ? body.ics : prev.board.icsUrl,
+							icsUrl: typeof body.ics === "string" ? normalizeIcsUrl(body.ics) : prev.board.icsUrl,
 							prefs: normalizePrefs({
 								...prev.board.prefs,
 								theme: body.theme === "light" || body.theme === "dark" || body.theme === "auto" ? body.theme : prev.board.prefs?.theme,
@@ -2157,7 +2179,7 @@ function useHerd(code, options) {
 					lat: patch.lat !== void 0 ? patch.lat : curBoard.lat,
 					lon: patch.lon !== void 0 ? patch.lon : curBoard.lon,
 					tz: patch.tz ?? curBoard.tz,
-					icsUrl: patch.icsUrl !== void 0 ? patch.icsUrl : curBoard.icsUrl,
+					icsUrl: patch.icsUrl !== void 0 ? normalizeIcsUrl(patch.icsUrl) : curBoard.icsUrl,
 					prefs: normalizePrefs({
 						...curPrefs,
 						...patch.smeeUrl ? { smeeUrl: patch.smeeUrl } : {},

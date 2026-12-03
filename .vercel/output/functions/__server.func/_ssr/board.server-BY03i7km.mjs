@@ -1,8 +1,9 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { query } from "./db-CzOb5aNe.mjs";
 import { r as DEFAULT_TOOLS } from "./agenda-_pj72pI6.mjs";
-import { assertSafeSmeeUrl } from "./url-safety.server-BxpBBUG6.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.server-DhbQU9K8.js
+import { assertSafeSmeeUrl } from "./url-safety.server-vSdBG1fm.mjs";
+import { n as parseIcsEvents } from "./ics-C9RuNdgy.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/board.server-BY03i7km.js
 var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function generateCode() {
 	let out = "";
@@ -145,68 +146,5 @@ async function ensureDefaultBoard() {
 		now
 	]);
 	return (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1", [id])).rows[0];
-}
-function parseIcsEvents(icsText) {
-	const lines = icsText.replace(/\r?\n[ \t]/g, "").split(/\r?\n/);
-	const events = [];
-	let inEvent = false;
-	let uid = "";
-	let summary = "";
-	let dtstart = "";
-	let dtend = "";
-	let location = "";
-	const parseIcsDate = (raw) => {
-		const val = raw.trim();
-		if (/^\d{8}$/.test(val)) return {
-			iso: `${val.slice(0, 4)}-${val.slice(4, 6)}-${val.slice(6, 8)}`,
-			allDay: true
-		};
-		const m = val.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
-		if (m) return {
-			iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7] || ""}`,
-			allDay: false
-		};
-		return {
-			iso: val,
-			allDay: false
-		};
-	};
-	for (const line of lines) {
-		if (events.length >= 2e3) break;
-		if (line === "BEGIN:VEVENT") {
-			inEvent = true;
-			uid = "";
-			summary = "";
-			dtstart = "";
-			dtend = "";
-			location = "";
-		} else if (line === "END:VEVENT") {
-			inEvent = false;
-			if (summary && dtstart) {
-				const start = parseIcsDate(dtstart);
-				const end = dtend ? parseIcsDate(dtend) : void 0;
-				events.push({
-					id: uid || `${summary}-${dtstart}`,
-					title: summary.slice(0, 300),
-					start: start.iso,
-					end: end?.iso ?? null,
-					allDay: start.allDay,
-					place: location ? location.slice(0, 200) : void 0,
-					source: "icloud"
-				});
-			}
-		} else if (inEvent) {
-			const idx = line.indexOf(":");
-			if (idx === -1) continue;
-			const key = line.slice(0, idx).split(";")[0]?.toUpperCase();
-			const val = line.slice(idx + 1);
-			if (key === "UID") uid = val;
-			else if (key === "SUMMARY") summary = val.replace(/\\,/g, ",").replace(/\\n/g, " ");
-			else if (key === "DTSTART") dtstart = val;
-			else if (key === "DTEND") dtend = val;
-			else if (key === "LOCATION") location = val.replace(/\\,/g, ",");
-		}
-	}
-	return events;
 }
 export { ensureBoardSmeeUrl, ensureDefaultBoard, isValidTimeZone, parseIcsEvents, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl };

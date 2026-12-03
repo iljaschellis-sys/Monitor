@@ -5,7 +5,6 @@ import {
   type Board,
   type BoardEvent,
   type BoardPrefs,
-  type LiveEvent,
 } from "./board-types";
 import { assertSafeSmeeUrl } from "./url-safety.server";
 
@@ -249,71 +248,4 @@ export async function writeStoredApk(
   ]);
 }
 
-export function parseIcsEvents(icsText: string): LiveEvent[] {
-  const unfolded = icsText.replace(/\r?\n[ \t]/g, "");
-  const lines = unfolded.split(/\r?\n/);
-  const events: LiveEvent[] = [];
-  let inEvent = false;
-  let uid = "";
-  let summary = "";
-  let dtstart = "";
-  let dtend = "";
-  let location = "";
-
-  const parseIcsDate = (raw: string): { iso: string; allDay: boolean } => {
-    const val = raw.trim();
-    if (/^\d{8}$/.test(val)) {
-      return {
-        iso: `${val.slice(0, 4)}-${val.slice(4, 6)}-${val.slice(6, 8)}`,
-        allDay: true,
-      };
-    }
-    const m = val.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
-    if (m) {
-      return {
-        iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7] || ""}`,
-        allDay: false,
-      };
-    }
-    return { iso: val, allDay: false };
-  };
-
-  for (const line of lines) {
-    if (events.length >= 2000) break;
-    if (line === "BEGIN:VEVENT") {
-      inEvent = true;
-      uid = "";
-      summary = "";
-      dtstart = "";
-      dtend = "";
-      location = "";
-    } else if (line === "END:VEVENT") {
-      inEvent = false;
-      if (summary && dtstart) {
-        const start = parseIcsDate(dtstart);
-        const end = dtend ? parseIcsDate(dtend) : undefined;
-        events.push({
-          id: uid || `${summary}-${dtstart}`,
-          title: summary.slice(0, 300),
-          start: start.iso,
-          end: end?.iso ?? null,
-          allDay: start.allDay,
-          place: location ? location.slice(0, 200) : undefined,
-          source: "icloud",
-        });
-      }
-    } else if (inEvent) {
-      const idx = line.indexOf(":");
-      if (idx === -1) continue;
-      const key = line.slice(0, idx).split(";")[0]?.toUpperCase();
-      const val = line.slice(idx + 1);
-      if (key === "UID") uid = val;
-      else if (key === "SUMMARY")
-        summary = val.replace(/\\,/g, ",").replace(/\\n/g, " ");
-      else if (key === "DTSTART") dtstart = val;
-      else if (key === "DTEND") dtend = val;
-      else if (key === "LOCATION") location = val.replace(/\\,/g, ",");
-    }
-  }
-  return events;
-}
+export { parseIcsEvents } from "./ics";

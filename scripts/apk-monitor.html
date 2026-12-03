@@ -830,12 +830,19 @@ function renderWeatherHtml(w, city) {
     + Math.round(w.wind || 0) + ' km/h Wind' + esc(rain) + '</div></div>';
 }
 
-function ymdInZone(iso) {
+function normalizeIcsUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  return s.replace(/^webcals?:\/\//i, "https://");
+}
+
+function ymdInZone(iso, tzOverride) {
   const raw = String(iso || "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return raw.slice(0, 10);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: state.tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  const p = zonedClockParts(tzOverride || state.tz, date);
+  return String(p.year).padStart(4, "0") + "-" + pad(p.month) + "-" + pad(p.day);
 }
 
 function addDay(ymd, days) {
@@ -865,6 +872,7 @@ function renderAgendaHtml(events) {
 
   const groups = {};
   const upcoming = [];
+  const seen = {};
   list.forEach(function (ev) {
     const rawStart = String(ev.starts || ev.start || "").trim();
     if (!rawStart) return;
@@ -876,7 +884,11 @@ function renderAgendaHtml(events) {
       const at = Date.parse(rawStart);
       if (!Number.isNaN(at) && at < Date.now() - 30 * 60000) return;
     }
-    const norm = { title: ev.title || "Termin", starts: rawStart, allDay: allDay, key: key };
+    const title = String(ev.title || "Termin").trim();
+    const dedupKey = title.toLowerCase() + "@" + rawStart.slice(0, 16);
+    if (seen[dedupKey]) return;
+    seen[dedupKey] = true;
+    const norm = { title: title, starts: rawStart, allDay: allDay, key: key };
     upcoming.push(norm);
     if (!groups[key]) groups[key] = [];
     groups[key].push(norm);
@@ -966,7 +978,7 @@ function apply(rawInput, fromRemote) {
       data.weather = nativeWeather;
     }
 
-    const incomingIcs = typeof data.ics === "string" ? data.ics : state.ics;
+    const incomingIcs = typeof data.ics === "string" ? normalizeIcsUrl(data.ics) : state.ics;
     if (incomingIcs !== nativeIcsUrl) {
       nativeIcsEvents = null;
       nativeIcsUrl = incomingIcs || "";
@@ -1037,10 +1049,10 @@ function apply(rawInput, fromRemote) {
 
   if (typeof data.lat === "number") state.lat = data.lat;
   if (typeof data.lon === "number") state.lon = data.lon;
-  if (typeof data.ics === "string") state.ics = data.ics;
+  if (typeof data.ics === "string") state.ics = normalizeIcsUrl(data.ics);
   if (typeof data.solixUrl === "string") state.solixUrl = data.solixUrl;
   if (window.Monitor && window.Monitor.sources) {
-    window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: state.ics || "", solix: state.solixUrl || "" }));
+    window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: normalizeIcsUrl(state.ics || ""), solix: state.solixUrl || "" }));
   }
   if (data.apkUrl && window.Monitor && window.Monitor.apk) {
     window.Monitor.apk(String(data.apkUrl));
@@ -1114,73 +1126,323 @@ function liveWeather(text) {
     rainChance: (daily.precipitation_probability_max || [])[0]
   };
 }
+function unescapeIcs(val) {
+  return String(val || "")
+    .replace(/\\n|\\N/g, " ")
+    .replace(/\\,/g, ",")
+    .replace(/\\;/g, ";")
+    .replace(/\\\\/g, "\\")
+    .trim();
+}
+function extractTzid(params, fallbackTz) {
+  const m = String(params || "").match(/TZID=([^;:]+)/i);
+  if (!m) return fallbackTz;
+  const clean = m[1].trim().replace(/^["']|["']$/g, "").replace(/^\/+/, "");
+  if (!clean) return fallbackTz;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: clean });
+    return clean;
+  } catch (e) {
+    return fallbackTz;
+  }
+}
+function zonedWallToUtcIso(y, m, d, H, M, S, tz) {
+  const utcGuess = Date.UTC(y, m - 1, d, H, M, S);
+  const p1 = zonedClockParts(tz, new Date(utcGuess));
+  const asUtc1 = Date.UTC(p1.year, p1.month - 1, p1.day, p1.hour, p1.minute, p1.second);
+  const step1 = utcGuess - (asUtc1 - utcGuess);
+  const p2 = zonedClockParts(tz, new Date(step1));
+  const asUtc2 = Date.UTC(p2.year, p2.month - 1, p2.day, p2.hour, p2.minute, p2.second);
+  const step2 = utcGuess - (asUtc2 - step1);
+  return new Date(step2).toISOString();
+}
 function expandIcs(raw) {
-  const text = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const lines = [];
-  text.split("\n").forEach(function (line) {
-    if ((line.charAt(0) === " " || line.charAt(0) === "\t") && lines.length) lines[lines.length - 1] += line.slice(1);
-    else lines.push(line);
-  });
-  const from = new Date();
-  const to = new Date(from.getTime() + 16 * 86400000);
-  const fromYmd = new Intl.DateTimeFormat("en-CA", { timeZone: state.tz || "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(from);
-  const toYmd = to.toISOString().slice(0, 10);
-  const events = [];
+  const safeTz = state.tz || "Europe/Berlin";
+  const unfolded = String(raw || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\n[ \t]/g, "");
+  const lines = unfolded.split("\n");
+  const rawEvents = [];
   let current = null;
-  function prop(line) {
-    const idx = line.indexOf(":");
-    if (idx <= 0) return null;
-    const head = line.slice(0, idx);
+  let inAlarm = false;
+
+  lines.forEach(function (line) {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const upper = trimmed.toUpperCase();
+    if (upper === "BEGIN:VALARM") { inAlarm = true; return; }
+    if (upper === "END:VALARM") { inAlarm = false; return; }
+    if (upper === "BEGIN:VEVENT") {
+      current = { uid: "", summary: "", status: "", dtstart: null, dtend: null, rrule: "", exdates: [], recurrenceId: null };
+      inAlarm = false;
+      return;
+    }
+    if (upper === "END:VEVENT") {
+      if (current && current.dtstart && current.summary && current.status.toUpperCase() !== "CANCELLED") {
+        rawEvents.push(current);
+      }
+      current = null;
+      inAlarm = false;
+      return;
+    }
+    if (!current || inAlarm) return;
+    const idx = trimmed.indexOf(":");
+    if (idx <= 0) return;
+    const head = trimmed.slice(0, idx);
+    const val = trimmed.slice(idx + 1);
     const semi = head.indexOf(";");
-    return { name: (semi < 0 ? head : head.slice(0, semi)).toUpperCase(), value: line.slice(idx + 1), params: semi < 0 ? "" : head.slice(semi + 1).toUpperCase() };
-  }
-  function iso(value, params) {
-    const v = value.trim();
-    if (/^\d{8}$/.test(v) || params.indexOf("VALUE=DATE") >= 0) return { allDay: true, start: v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6, 8) };
-    const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)/);
+    const name = (semi < 0 ? head : head.slice(0, semi)).toUpperCase();
+    const params = semi < 0 ? "" : head.slice(semi + 1);
+    if (name === "UID" && !current.uid) current.uid = val.trim();
+    else if (name === "SUMMARY" && !current.summary) current.summary = unescapeIcs(val);
+    else if (name === "STATUS") current.status = val.trim();
+    else if (name === "DTSTART" && !current.dtstart) current.dtstart = { value: val, params: params };
+    else if (name === "DTEND" && !current.dtend) current.dtend = { value: val, params: params };
+    else if (name === "RRULE" && !current.rrule) current.rrule = val.trim().toUpperCase();
+    else if (name === "EXDATE") current.exdates.push({ value: val, params: params });
+    else if (name === "RECURRENCE-ID" && !current.recurrenceId) current.recurrenceId = { value: val, params: params };
+  });
+
+  function parseDt(val, params, fallbackTz) {
+    const v = String(val || "").trim();
+    if (/^\d{8}$/.test(v) || /VALUE=DATE\b/i.test(params || "")) {
+      const m = v.match(/^(\d{4})(\d{2})(\d{2})/);
+      if (!m) return null;
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      return { allDay: true, year: y, month: mo, day: d, hour: 0, minute: 0, second: 0, isUtc: false, tzid: fallbackTz, iso: String(y).padStart(4, "0") + "-" + pad(mo) + "-" + pad(d) };
+    }
+    const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)$/i);
     if (!m) return null;
-    return { allDay: false, start: m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + (m[6] || "00") + (m[7] || "") };
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const H = Number(m[4]), M = Number(m[5]), S = Number(m[6] || 0);
+    const isUtc = Boolean(m[7]);
+    const tzid = isUtc ? "UTC" : extractTzid(params, fallbackTz);
+    const iso = isUtc ? new Date(Date.UTC(y, mo - 1, d, H, M, S)).toISOString() : zonedWallToUtcIso(y, mo, d, H, M, S, tzid);
+    return { allDay: false, year: y, month: mo, day: d, hour: H, minute: M, second: S, isUtc: isUtc, tzid: tzid, iso: iso };
   }
-  function flush() {
-    if (!current || !current.DTSTART) return;
-    const stamp = iso(current.DTSTART.value, current.DTSTART.params || "");
-    const title = (current.SUMMARY && current.SUMMARY.value || "").replace(/\\n/gi, " ").replace(/\\,/g, ",").trim();
-    if (!stamp || !title) return;
-    const start = { y: Number(stamp.start.slice(0, 4)), m: Number(stamp.start.slice(5, 7)), d: Number(stamp.start.slice(8, 10)) };
-    const rule = current.RRULE ? current.RRULE.value.toUpperCase() : "";
-    const freq = (rule.match(/FREQ=([A-Z]+)/) || [])[1] || "";
-    const interval = Number((rule.match(/INTERVAL=(\d+)/) || [])[1] || 1);
-    const until = ((rule.match(/UNTIL=(\d{8})/) || [])[1] || "");
-    const cursor = new Date(Date.UTC(start.y, start.m - 1, start.d));
-    const end = new Date(toYmd + "T00:00:00Z");
-    let guard = 0;
-    while (cursor <= end && guard < 800) {
-      guard += 1;
-      const ymd = cursor.getUTCFullYear() + "-" + pad(cursor.getUTCMonth() + 1) + "-" + pad(cursor.getUTCDate());
-      const compact = ymd.replace(/-/g, "");
-      if (!until || compact <= until) {
-        if (ymd >= fromYmd && ymd <= toYmd) {
-          events.push({ title: title.slice(0, 120), starts: stamp.allDay ? ymd : ymd + stamp.start.slice(10), allDay: stamp.allDay });
+  function ymdStr(y, m, d) { return String(y).padStart(4, "0") + "-" + pad(m) + "-" + pad(d); }
+  function dayIdx(y, m, d) { return Math.floor(Date.UTC(y, m - 1, d) / 86400000); }
+
+  const overrides = {};
+  rawEvents.forEach(function (ev) {
+    if (!ev.uid || !ev.recurrenceId) return;
+    const dt = parseDt(ev.recurrenceId.value, ev.recurrenceId.params, safeTz);
+    if (!dt) return;
+    if (!overrides[ev.uid]) overrides[ev.uid] = {};
+    overrides[ev.uid][dt.allDay ? dt.iso : dt.iso.slice(0, 16)] = true;
+    overrides[ev.uid][ymdStr(dt.year, dt.month, dt.day)] = true;
+  });
+
+  const todayYmd = ymdInZone(new Date().toISOString(), safeTz);
+  const winStartYmd = addDay(todayYmd, -1);
+  const winEndYmd = addDay(todayYmd, 16);
+  const winStartIdx = dayIdx(Number(winStartYmd.slice(0, 4)), Number(winStartYmd.slice(5, 7)), Number(winStartYmd.slice(8, 10)));
+  const winEndIdx = dayIdx(Number(winEndYmd.slice(0, 4)), Number(winEndYmd.slice(5, 7)), Number(winEndYmd.slice(8, 10)));
+  const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  const events = [];
+
+  rawEvents.forEach(function (ev) {
+    const startDt = parseDt(ev.dtstart.value, ev.dtstart.params, safeTz);
+    if (!startDt) return;
+    const endDt = ev.dtend ? parseDt(ev.dtend.value, ev.dtend.params, safeTz) : null;
+    const exSet = {};
+    ev.exdates.forEach(function (ex) {
+      ex.value.split(",").forEach(function (part) {
+        const pd = parseDt(part, ex.params, startDt.tzid);
+        if (!pd) return;
+        exSet[pd.allDay ? pd.iso : pd.iso.slice(0, 16)] = true;
+        exSet[ymdStr(pd.year, pd.month, pd.day)] = true;
+      });
+    });
+    const uidOv = ev.uid ? overrides[ev.uid] : null;
+
+    function makeOcc(y, m, d, isSingle) {
+      let startIso;
+      let endIso = null;
+      if (startDt.allDay) {
+        startIso = ymdStr(y, m, d);
+        if (endDt && isSingle) {
+          endIso = addDay(endDt.iso.slice(0, 10), -1);
+          if (endIso < startIso) endIso = startIso;
+        }
+      } else if (isSingle) {
+        startIso = startDt.iso;
+        endIso = endDt ? endDt.iso : null;
+      } else if (startDt.isUtc) {
+        startIso = new Date(Date.UTC(y, m - 1, d, startDt.hour, startDt.minute, startDt.second)).toISOString();
+      } else {
+        startIso = zonedWallToUtcIso(y, m, d, startDt.hour, startDt.minute, startDt.second, startDt.tzid);
+      }
+
+      if (!ev.recurrenceId) {
+        const kt = startDt.allDay ? startIso : startIso.slice(0, 16);
+        const ky = startDt.allDay ? startIso : ymdInZone(startIso, safeTz);
+        if (exSet[kt] || exSet[ymdStr(y, m, d)]) return null;
+        if (uidOv && (uidOv[kt] || uidOv[ymdStr(y, m, d)])) return null;
+        if (ky < winStartYmd || ky > winEndYmd) {
+          if (!(startDt.allDay && endIso && endIso >= todayYmd && ky <= winEndYmd)) return null;
         }
       }
-      if (!freq) break;
-      if (freq === "WEEKLY") cursor.setUTCDate(cursor.getUTCDate() + 7 * interval);
-      else if (freq === "MONTHLY") cursor.setUTCMonth(cursor.getUTCMonth() + interval);
-      else if (freq === "YEARLY") cursor.setUTCFullYear(cursor.getUTCFullYear() + interval);
-      else cursor.setUTCDate(cursor.getUTCDate() + interval);
+      return { title: ev.summary.slice(0, 120), starts: startIso, allDay: startDt.allDay };
     }
-  }
-  lines.forEach(function (line) {
-    const upper = line.trim().toUpperCase();
-    if (upper === "BEGIN:VEVENT") current = {};
-    else if (upper === "END:VEVENT") { flush(); current = null; }
-    else if (current) {
-      const parsed = prop(line.trim());
-      if (parsed && !current[parsed.name]) current[parsed.name] = parsed;
+
+    if (!ev.rrule) {
+      if (startDt.allDay && endDt) {
+        const lastDay = addDay(endDt.iso.slice(0, 10), -1);
+        const startYmd = startDt.iso;
+        if (lastDay >= todayYmd && startYmd <= winEndYmd) {
+          let cur = startYmd < todayYmd ? todayYmd : startYmd;
+          const stop = lastDay > winEndYmd ? winEndYmd : lastDay;
+          let g = 0;
+          while (cur <= stop && g < 31) {
+            g += 1;
+            const item = makeOcc(Number(cur.slice(0, 4)), Number(cur.slice(5, 7)), Number(cur.slice(8, 10)), false);
+            if (item) events.push(item);
+            cur = addDay(cur, 1);
+          }
+          return;
+        }
+      }
+      const single = makeOcc(startDt.year, startDt.month, startDt.day, true);
+      if (single) events.push(single);
+      return;
+    }
+
+    const rmap = {};
+    ev.rrule.split(";").forEach(function (part) {
+      const eq = part.indexOf("=");
+      if (eq > 0) rmap[part.slice(0, eq)] = part.slice(eq + 1);
+    });
+    const freq = rmap.FREQ || "";
+    if (!freq) return;
+    const interval = Math.max(1, Number(rmap.INTERVAL || 1) || 1);
+    const countLimit = rmap.COUNT ? Math.max(1, Number(rmap.COUNT) || 1) : null;
+    let untilMs = null, untilYmd = "";
+    if (rmap.UNTIL) {
+      const uDt = parseDt(rmap.UNTIL, "", startDt.tzid);
+      if (uDt) {
+        untilYmd = ymdStr(uDt.year, uDt.month, uDt.day);
+        untilMs = uDt.allDay ? Date.UTC(uDt.year, uDt.month - 1, uDt.day, 23, 59, 59) : Date.parse(uDt.iso);
+      }
+    }
+    const byDayTokens = (rmap.BYDAY || "").split(",").map(function (t) { return t.trim(); }).filter(Boolean);
+    const startIdx = dayIdx(startDt.year, startDt.month, startDt.day);
+    let emittedCount = 0;
+
+    function emitStep(y, m, d) {
+      const curYmd = ymdStr(y, m, d);
+      if (untilYmd && curYmd > untilYmd) return false;
+      if (untilMs !== null && !startDt.allDay) {
+        const occIso = startDt.isUtc ? new Date(Date.UTC(y, m - 1, d, startDt.hour, startDt.minute, startDt.second)).toISOString() : zonedWallToUtcIso(y, m, d, startDt.hour, startDt.minute, startDt.second, startDt.tzid);
+        if (Date.parse(occIso) > untilMs) return false;
+      }
+      emittedCount += 1;
+      if (countLimit !== null && emittedCount > countLimit) return false;
+      const occ = makeOcc(y, m, d, false);
+      if (occ) events.push(occ);
+      return true;
+    }
+
+    if (freq === "DAILY") {
+      let step = (countLimit === null && startIdx < winStartIdx) ? Math.max(0, Math.floor((winStartIdx - startIdx) / interval)) : 0;
+      let loops = 0;
+      while (loops < 10000) {
+        loops += 1;
+        const idx = startIdx + step * interval;
+        if (idx > winEndIdx) break;
+        const dt = new Date(idx * 86400000);
+        if (!emitStep(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())) break;
+        step += 1;
+      }
+    } else if (freq === "WEEKLY") {
+      const targetDays = byDayTokens.length ? byDayTokens.map(function (t) { return WEEKDAYS.indexOf(t.slice(-2)); }).filter(function (w) { return w >= 0; }).sort(function (a, b) { return a - b; }) : [new Date(Date.UTC(startDt.year, startDt.month - 1, startDt.day)).getUTCDay()];
+      const startDow = new Date(Date.UTC(startDt.year, startDt.month - 1, startDt.day)).getUTCDay();
+      const weekZero = startIdx - startDow;
+      let wStep = (countLimit === null && weekZero < winStartIdx) ? Math.max(0, Math.floor((winStartIdx - weekZero) / (7 * interval))) : 0;
+      let loops = 0, stopped = false;
+      while (!stopped && loops < 5000) {
+        loops += 1;
+        const baseW = weekZero + wStep * 7 * interval;
+        if (baseW > winEndIdx) break;
+        for (let i = 0; i < targetDays.length; i += 1) {
+          const di = baseW + targetDays[i];
+          if (di < startIdx) continue;
+          if (di > winEndIdx) { stopped = true; break; }
+          const dt = new Date(di * 86400000);
+          if (!emitStep(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())) { stopped = true; break; }
+        }
+        wStep += 1;
+      }
+    } else if (freq === "MONTHLY") {
+      const startMI = startDt.year * 12 + (startDt.month - 1);
+      const winStartMI = Number(winStartYmd.slice(0, 4)) * 12 + (Number(winStartYmd.slice(5, 7)) - 1);
+      let mStep = (countLimit === null && startMI < winStartMI) ? Math.max(0, Math.floor((winStartMI - startMI) / interval)) : 0;
+      const byMD = (rmap.BYMONTHDAY || "").split(",").map(Number).filter(function (n) { return isFinite(n) && n !== 0; });
+      let loops = 0, stopped = false;
+      while (!stopped && loops < 2000) {
+        loops += 1;
+        const totM = startMI + mStep * interval;
+        const y = Math.floor(totM / 12), m = (totM % 12) + 1;
+        const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const cands = [];
+        if (byDayTokens.length) {
+          byDayTokens.forEach(function (tok) {
+            const mt = tok.match(/^([+-]?\d+)?([A-Z]{2})$/);
+            if (!mt) return;
+            const ord = mt[1] ? Number(mt[1]) : 0;
+            const td = WEEKDAYS.indexOf(mt[2]);
+            if (td < 0) return;
+            const matching = [];
+            for (let d = 1; d <= dim; d += 1) {
+              if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() === td) matching.push(d);
+            }
+            if (ord === 0) matching.forEach(function (x) { cands.push(x); });
+            else if (ord > 0 && ord <= matching.length) cands.push(matching[ord - 1]);
+            else if (ord < 0 && matching.length + ord >= 0) cands.push(matching[matching.length + ord]);
+          });
+        } else if (byMD.length) {
+          byMD.forEach(function (md) {
+            const d = md > 0 ? md : dim + md + 1;
+            if (d >= 1 && d <= dim) cands.push(d);
+          });
+        } else if (startDt.day <= dim) {
+          cands.push(startDt.day);
+        }
+        const seenD = {};
+        const uniq = cands.filter(function (x) { if (seenD[x]) return false; seenD[x] = true; return true; }).sort(function (a, b) { return a - b; });
+        for (let i = 0; i < uniq.length; i += 1) {
+          const d = uniq[i];
+          const di = dayIdx(y, m, d);
+          if (di < startIdx) continue;
+          if (di > winEndIdx) { stopped = true; break; }
+          if (!emitStep(y, m, d)) { stopped = true; break; }
+        }
+        if (dayIdx(y, m, 1) > winEndIdx) break;
+        mStep += 1;
+      }
+    } else if (freq === "YEARLY") {
+      const winY = Number(winStartYmd.slice(0, 4));
+      let yStep = (countLimit === null && startDt.year < winY) ? Math.max(0, Math.floor((winY - startDt.year) / interval)) : 0;
+      let loops = 0;
+      while (loops < 400) {
+        loops += 1;
+        const y = startDt.year + yStep * interval;
+        const dim = new Date(Date.UTC(y, startDt.month, 0)).getUTCDate();
+        if (startDt.day <= dim) {
+          const di = dayIdx(y, startDt.month, startDt.day);
+          if (di > winEndIdx) break;
+          if (di >= startIdx) {
+            if (!emitStep(y, startDt.month, startDt.day)) break;
+          }
+        }
+        yStep += 1;
+      }
     }
   });
+
   events.sort(function (a, b) { return eventSortMs(a) - eventSortMs(b) || a.title.localeCompare(b.title); });
-  return events.slice(0, 32);
+  return events.slice(0, 64);
 }
 
 window.__net = function (kind, text) {
