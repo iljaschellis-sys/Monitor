@@ -1,4 +1,4 @@
-import { Check, Palette, Smartphone, Tv } from "lucide-react";
+import { Check, Palette, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { MonitorView } from "@/components/monitor-view";
@@ -28,15 +28,7 @@ function Home() {
   if (mode === "remote") {
     return (
       <div className={cn("relative min-h-dvh", shellClass)}>
-        <RemoteView herd={herd} />
-        <button
-          type="button"
-          className="btn btn-ghost fixed top-4 right-28 z-30 min-h-9 px-3 text-xs"
-          onClick={() => setMode("monitor")}
-        >
-          <Tv className="size-3.5" />
-          Monitor
-        </button>
+        <RemoteView herd={herd} onMonitor={() => setMode("monitor")} />
       </div>
     );
   }

@@ -535,6 +535,15 @@
   background: var(--ed-sidebar);
 }
 
+.ed-stage.ed-has-photo .ed-grid {
+  background: transparent;
+}
+
+.ed-stage.ed-has-photo .ed-grid .ed-zone {
+  background: rgba(22, 20, 18, 0.66);
+  backdrop-filter: blur(12px);
+}
+
 .ed-grid[data-layout="buehne"] {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1.05fr auto minmax(0, 1.2fr);

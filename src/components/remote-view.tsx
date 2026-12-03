@@ -6,9 +6,11 @@ import { fetchCities } from "@/lib/board.functions";
 import { DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { APK_RELEASE_URL, mintApkLink } from "@/lib/apk-link.functions";
+import { manualToLive } from "@/lib/agenda";
+import { eventSortKey } from "@/lib/format";
 import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
 import { STOCK_THEMES } from "@/lib/stock";
-import type { Herd } from "@/lib/use-herd";
+import { searchBrowserCities, type Herd } from "@/lib/use-herd";
 
 type Tab = "cal" | "look" | "more";
 
@@ -26,7 +28,7 @@ const TOOLS: { key: "clock" | "date" | "weather" | "calendar" | "solix"; label: 
   { key: "solix", label: "Solix" },
 ];
 
-export function RemoteView({ herd }: { herd: Herd }) {
+export function RemoteView({ herd, onMonitor }: { herd: Herd; onMonitor?: () => void }) {
   const snap = herd.snap;
   const board = snap?.board;
   const prefs = board?.prefs ?? DEFAULT_PREFS;
@@ -62,9 +64,17 @@ export function RemoteView({ herd }: { herd: Herd }) {
           <h1 className="truncate font-display text-3xl font-semibold leading-none">{title}</h1>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <button type="button" className="btn btn-ghost min-h-9 px-3 text-sm" onClick={() => setPreview(true)}>
-            Vorschau
-          </button>
+          <div className="flex items-center gap-2">
+            {onMonitor ? (
+              <button type="button" className="btn btn-ghost min-h-9 px-3 text-xs" onClick={onMonitor}>
+                <Tv className="size-3.5" />
+                Monitor
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-ghost min-h-9 px-3 text-xs" onClick={() => setPreview(true)}>
+              Vorschau
+            </button>
+          </div>
           {herd.weather ? <p className="text-sm tabular-nums text-muted">{herd.weather.temp}°</p> : null}
           {herd.solix?.ok && herd.solix.soc != null ? <p className="text-sm tabular-nums text-muted">Akku {Math.round(herd.solix.soc)} %</p> : null}
         </div>
@@ -188,14 +198,18 @@ function CalendarPane({ herd }: { herd: Herd }) {
   const [title, setTitle] = useState("");
   const [at, setAt] = useState("");
   const [allDay, setAllDay] = useState(false);
+  const [eventError, setEventError] = useState<string | null>(null);
 
-  const orderedEvents = [...(snap?.events ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const orderedEvents = [...(snap?.events ?? [])].sort((a, b) => {
+    const [la, lb] = manualToLive([a, b]);
+    return eventSortKey(la, tz) - eventSortKey(lb, tz) || a.title.localeCompare(b.title);
+  });
 
   return (
     <div className="flex flex-col gap-3">
       <section className="card p-4">
         <p className="kicker">Eigener Termin</p>
-        <input className="field mt-3" value={title} placeholder="Was steht an" onChange={(event) => setTitle(event.target.value)} />
+        <input className="field mt-3" value={title} placeholder="Was steht an" onChange={(event) => { setTitle(event.target.value); setEventError(null); }} />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -203,6 +217,7 @@ function CalendarPane({ herd }: { herd: Herd }) {
             onClick={() => {
               setAllDay((prev) => !prev);
               setAt("");
+              setEventError(null);
             }}
           >
             Ganztägig
@@ -211,15 +226,34 @@ function CalendarPane({ herd }: { herd: Herd }) {
             className="field flex-1"
             type={allDay ? "date" : "datetime-local"}
             value={at}
-            onChange={(event) => setAt(event.target.value)}
+            onChange={(event) => { setAt(event.target.value); setEventError(null); }}
           />
         </div>
+        {eventError ? <p className="mt-2 text-sm text-alert">{eventError}</p> : null}
         <button
           type="button"
           className="btn mt-3"
           onClick={() => {
-            if (!title.trim() || !at) return;
-            const startsAt = allDay ? at.slice(0, 10) : new Date(at).toISOString();
+            if (!title.trim() || !at) {
+              setEventError("Bitte Titel und Datum angeben.");
+              return;
+            }
+            let startsAt = "";
+            if (allDay) {
+              if (!/^\d{4}-\d{2}-\d{2}/.test(at)) {
+                setEventError("Ungültiges Datum.");
+                return;
+              }
+              startsAt = at.slice(0, 10);
+            } else {
+              const parsed = new Date(at);
+              if (Number.isNaN(parsed.getTime())) {
+                setEventError("Ungültige Uhrzeit.");
+                return;
+              }
+              startsAt = parsed.toISOString();
+            }
+            setEventError(null);
             void herd.addEvent(title.trim(), startsAt, "");
             setTitle("");
             setAt("");
@@ -253,8 +287,13 @@ function LookPane({ herd }: { herd: Herd }) {
   const look = prefs?.look ?? DEFAULT_PREFS.look;
   const tools = prefs?.tools ?? DEFAULT_PREFS.tools;
   const [photo, setPhoto] = useState(look?.photoUrl ?? "");
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [anchor] = useState(() => new Date().toISOString());
   const place = look?.photoPlace ?? "off";
+
+  useEffect(() => {
+    setPhoto(look?.photoUrl ?? "");
+  }, [look?.photoUrl]);
 
   const variationId = normalizeVariation(look?.surface);
   const variationName =
@@ -335,8 +374,37 @@ function LookPane({ herd }: { herd: Herd }) {
             </button>
           ))}
         </div>
-        <input className="field mt-3" value={photo} placeholder="Adresse eines eigenen Bildes" onChange={(event) => setPhoto(event.target.value)} />
-        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ look: { slideTheme: "eigen", photoUrl: photo.trim(), photoPlace: "background" } })}>
+        <input
+          className="field mt-3"
+          value={photo}
+          placeholder="HTTPS-Adresse eines eigenen Bildes"
+          onChange={(event) => { setPhoto(event.target.value); setPhotoError(null); }}
+        />
+        {photoError ? <p className="mt-2 text-sm text-alert">{photoError}</p> : null}
+        <button
+          type="button"
+          className="btn mt-3"
+          onClick={() => {
+            const trimmed = photo.trim();
+            if (!trimmed) {
+              setPhotoError(null);
+              void herd.saveBoard({ look: { photoUrl: "", photoPlace: "off" } });
+              return;
+            }
+            try {
+              const parsed = new URL(trimmed);
+              if (parsed.protocol !== "https:") {
+                setPhotoError("Bitte eine sichere HTTPS-Bild-URL eingeben.");
+                return;
+              }
+            } catch {
+              setPhotoError("Ungültige Bild-URL.");
+              return;
+            }
+            setPhotoError(null);
+            void herd.saveBoard({ look: { slideTheme: "eigen", photoUrl: trimmed, photoPlace: "background" } });
+          }}
+        >
           Eigenes Bild
         </button>
       </section>
@@ -429,6 +497,14 @@ function MorePane({ herd }: { herd: Herd }) {
   const [ics, setIcs] = useState(board?.icsUrl ?? "");
   const [solixUrl, setSolixUrl] = useState(board?.prefs?.solix?.jsonUrl ?? "");
 
+  useEffect(() => {
+    setIcs(board?.icsUrl ?? "");
+  }, [board?.icsUrl]);
+
+  useEffect(() => {
+    setSolixUrl(board?.prefs?.solix?.jsonUrl ?? "");
+  }, [board?.prefs?.solix?.jsonUrl]);
+
   return (
     <div className="flex flex-col gap-3">
       <FireTvLink feedUrl={herd.feedLink} boardId={board?.id ?? ""} code={board?.code ?? ""} onPush={herd.pushFeed} />
@@ -442,11 +518,15 @@ function MorePane({ herd }: { herd: Herd }) {
           onChange={(event) => {
             const value = event.target.value;
             setCity(value);
-            if (value.trim().length < 2) {
+            const q = value.trim();
+            if (q.length < 2) {
               setHits([]);
               return;
             }
-            void fetchCities({ data: { query: value.trim() } }).then(setHits).catch(() => setHits([]));
+            void fetchCities({ data: { query: q } })
+              .then((res) => (res.length ? res : searchBrowserCities(q)))
+              .catch(() => searchBrowserCities(q))
+              .then(setHits);
           }}
         />
         <ul className="mt-2">

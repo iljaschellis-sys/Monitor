@@ -15,6 +15,7 @@ import {
   type BoardLook,
   type BoardPrefs,
   type BoardSnap,
+  type CityHit,
   type LiveEvent,
   type SolixNow,
   type Tools,
@@ -188,6 +189,108 @@ async function fetchBrowserWeather(
   }
 }
 
+async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") {
+      return {
+        ok: false,
+        error: "Im Browser-Modus ist nur eine HTTPS-Solix-URL erlaubt.",
+        solarW: null,
+        homeW: null,
+        gridW: null,
+        batteryW: null,
+        soc: null,
+        totalKwh: null,
+        savedEur: null,
+      };
+    }
+    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Solix-Endpunkt antwortet mit ${res.status}.`,
+        solarW: null,
+        homeW: null,
+        gridW: null,
+        batteryW: null,
+        soc: null,
+        totalKwh: null,
+        savedEur: null,
+      };
+    }
+    const raw = (await res.json()) as Record<string, unknown>;
+    const num = (k: string) => (typeof raw[k] === "number" ? (raw[k] as number) : null);
+    return {
+      ok: true,
+      solarW: num("solarW") ?? num("solar_power") ?? num("pv_power"),
+      homeW: num("homeW") ?? num("home_load") ?? num("load_power"),
+      gridW: num("gridW") ?? num("grid_power"),
+      batteryW: num("batteryW") ?? num("battery_power"),
+      batteryStatus: typeof raw.batteryStatus === "string" ? raw.batteryStatus : null,
+      soc: num("soc") ?? num("battery_soc"),
+      pv1W: num("pv1W"),
+      pv2W: num("pv2W"),
+      pv3W: num("pv3W"),
+      pv4W: num("pv4W"),
+      totalKwh: num("totalKwh"),
+      savedEur: num("savedEur"),
+    };
+  } catch {
+    return {
+      ok: false,
+      error: "Solix im Browser-Modus nicht direkt abrufbar (CORS oder Offline).",
+      solarW: null,
+      homeW: null,
+      gridW: null,
+      batteryW: null,
+      soc: null,
+      totalKwh: null,
+      savedEur: null,
+    };
+  }
+}
+
+export async function searchBrowserCities(queryText: string): Promise<CityHit[]> {
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryText)}&count=6&language=de&format=json`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      results?: Array<{
+        name?: string;
+        admin1?: string;
+        country?: string;
+        latitude?: number;
+        longitude?: number;
+        timezone?: string;
+      }>;
+    };
+    return (json.results ?? []).flatMap((item) => {
+      if (
+        typeof item.name !== "string" ||
+        typeof item.latitude !== "number" ||
+        typeof item.longitude !== "number"
+      ) {
+        return [];
+      }
+      const label = [item.name, item.admin1, item.country].filter(Boolean).join(", ");
+      return [
+        {
+          city: label || item.name,
+          lat: item.latitude,
+          lon: item.longitude,
+          tz: item.timezone || "Europe/Berlin",
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function useNight(
   theme: "auto" | "light" | "dark",
   tz: string,
@@ -271,7 +374,16 @@ export function useHerd(code?: string): Herd {
         // Fallback to browser Open-Meteo weather when static hosting has no /_serverFn
       }
       const weather = await fetchBrowserWeather(lat, lon, tz);
-      return { weather, feed: null, solix: null };
+      const solix = prefs?.solix?.jsonUrl
+        ? await fetchBrowserSolix(prefs.solix.jsonUrl)
+        : null;
+      const feed = board?.icsUrl?.trim()
+        ? {
+            events: [],
+            error: "iCloud-Kalender benötigt Server-Backend (im Browser wegen CORS gesperrt).",
+          }
+        : null;
+      return { weather, feed, solix };
     },
     refetchInterval: prefs?.solix?.jsonUrl ? 5_000 : 120_000,
   });

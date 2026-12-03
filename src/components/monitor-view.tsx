@@ -119,6 +119,7 @@ export function MonitorView({
         ? "ed-stage-embedded h-full w-full overflow-hidden"
         : "relative min-h-dvh w-full overflow-y-auto lg:h-dvh lg:overflow-hidden",
     isDarkOverride && "ed-dark",
+    Boolean(photo) && "ed-has-photo",
   );
 
   const stageStyle = photo

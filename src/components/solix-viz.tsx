@@ -2,7 +2,7 @@ import { memo } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, BatteryMedium, Euro, House, Sun, Zap, type LucideIcon } from "lucide-react";
 import type { SolixChart, SolixNow } from "@/lib/board-types";
 
-export const SOLIX_PALETTE = {
+const SOLIX_PALETTE = {
   solar: "#E2A322",
   home: "#E07A3D",
   grid: "#D25B4A",
@@ -51,7 +51,7 @@ function ColorKey() {
   );
 }
 
-export function wattsLabel(value: number | null): string {
+function wattsLabel(value: number | null): string {
   if (value == null) return "–";
   const abs = Math.abs(value);
   return abs >= 1000 ? `${(abs / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} kW` : `${Math.round(abs)} W`;
