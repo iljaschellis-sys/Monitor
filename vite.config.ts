@@ -62,7 +62,8 @@ function pgliteBootstrapPlugin(): Plugin {
  * (full-page OAuth redirect), so `apply: "serve"` is enough.
  */
 function apkPlugin(): Plugin {
-  const file = join(process.cwd(), "public/herd-monitor.apk");
+  const apkFile = join(process.cwd(), "apk/herd-monitor.apk");
+  const publicFile = join(process.cwd(), "public/herd-monitor.apk");
   return {
     name: "app-builder:public-apk",
     configureServer(server) {
@@ -94,6 +95,7 @@ function apkPlugin(): Plugin {
       res.end(Buffer.from("Method Not Allowed"));
       return;
     }
+    const file = existsSync(apkFile) ? apkFile : publicFile;
     if (!existsSync(file)) {
       res.statusCode = 302;
       res.setHeader(

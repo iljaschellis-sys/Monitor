@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
 import { fetchCities } from "@/lib/board.functions";
-import { DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
+import { APK_RELEASE_URL, DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
-import { APK_RELEASE_URL, mintApkLink } from "@/lib/apk-link.functions";
 import { manualToLive } from "@/lib/agenda";
 import { eventSortKey } from "@/lib/format";
+import { HERD_APK_BASE64 } from "@/lib/herd-apk";
 import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
 import { STOCK_THEMES } from "@/lib/stock";
 import { searchBrowserCities, type Herd } from "@/lib/use-herd";
@@ -114,48 +114,49 @@ export function RemoteView({ herd, onMonitor }: { herd: Herd; onMonitor?: () => 
   );
 }
 
-function FireTvLink({
-  feedUrl,
-  boardId,
-  code,
-  onPush,
-}: {
-  feedUrl: string;
-  boardId: string;
-  code: string;
-  onPush: () => Promise<boolean>;
-}) {
-  const [apk, setApk] = useState(APK_RELEASE_URL);
-  const [copied, setCopied] = useState<"link" | "apk" | null>(null);
-  const [pushState, setPushState] = useState<"idle" | "sending" | "sent" | "err">("idle");
+function useApkBlobUrl() {
+  const [blobUrl, setBlobUrl] = useState<string>("");
 
   useEffect(() => {
-    if (!boardId || !code || boardId.startsWith("local-")) {
-      setApk(APK_RELEASE_URL);
-      return;
+    try {
+      const bin = window.atob(HERD_APK_BASE64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/vnd.android.package-archive" }),
+      );
+      setBlobUrl(url);
+      return () => URL.revokeObjectURL(url);
+    } catch {
+      return undefined;
     }
-    void mintApkLink({ data: { boardId, code } })
-      .then((result) => {
-        const candidate =
-          result &&
-          !(result instanceof Response) &&
-          typeof result === "object" &&
-          typeof result.url === "string"
-            ? result.url.trim()
-            : "";
-        if (
-          candidate &&
-          candidate.startsWith("https://") &&
-          !candidate.includes("/_serverFn/") &&
-          /\.apk(?:$|[?#])/i.test(candidate)
-        ) {
-          setApk(candidate);
-          return;
-        }
-        setApk(APK_RELEASE_URL);
-      })
-      .catch(() => setApk(APK_RELEASE_URL));
-  }, [boardId, code]);
+  }, []);
+
+  return blobUrl;
+}
+
+function FireTvLink({
+  feedUrl,
+  onPush,
+  onSaveFeedUrl,
+}: {
+  feedUrl: string;
+  onPush: () => Promise<boolean>;
+  onSaveFeedUrl: (nextUrl: string) => Promise<void>;
+}) {
+  const apk = APK_RELEASE_URL;
+  const localApkUrl = useApkBlobUrl();
+  const [copied, setCopied] = useState<"link" | "apk" | null>(null);
+  const [pushState, setPushState] = useState<"idle" | "sending" | "sent" | "err">("idle");
+  const [editingLink, setEditingLink] = useState(false);
+  const [draftLink, setDraftLink] = useState(feedUrl);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftLink(feedUrl);
+  }, [feedUrl]);
 
   const copy = (text: string, which: "link" | "apk") => {
     void navigator.clipboard.writeText(text).then(() => {
@@ -177,8 +178,53 @@ function FireTvLink({
       <p className="mt-2 text-pretty text-sm text-muted">
         Den Monitor-Link einmal eintragen. Er bleibt nach einem Update erhalten. Eine neue Version startest du auf dem Stick über „App aktualisieren“.
       </p>
-      <p className="kicker mb-2 mt-4">Monitor-Link</p>
-      {feedUrl ? <p className="break-all text-sm font-medium">{feedUrl}</p> : <p className="text-sm text-muted">Link wird erzeugt …</p>}
+      <div className="mb-2 mt-4 flex items-center justify-between gap-2">
+        <p className="kicker">Monitor-Link</p>
+        <button
+          type="button"
+          className="btn-quiet text-xs"
+          onClick={() => {
+            setEditingLink((prev) => !prev);
+            setLinkError(null);
+            setDraftLink(feedUrl);
+          }}
+        >
+          {editingLink ? "Abbrechen" : "Link ändern"}
+        </button>
+      </div>
+      {editingLink ? (
+        <div className="flex flex-col gap-2">
+          <input
+            className="field"
+            value={draftLink}
+            placeholder="https://smee.io/herd-..."
+            onChange={(event) => {
+              setDraftLink(event.target.value);
+              setLinkError(null);
+            }}
+          />
+          {linkError ? <p className="text-xs text-alert">{linkError}</p> : null}
+          <button
+            type="button"
+            className="btn self-start"
+            onClick={() => {
+              const trimmed = draftLink.trim();
+              if (!/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,}$/.test(trimmed)) {
+                setLinkError("Bitte einen gültigen https://smee.io/... Link eingeben.");
+                return;
+              }
+              setEditingLink(false);
+              void onSaveFeedUrl(trimmed).then(() => onPush());
+            }}
+          >
+            Monitor-Link speichern
+          </button>
+        </div>
+      ) : feedUrl ? (
+        <p className="break-all text-sm font-medium">{feedUrl}</p>
+      ) : (
+        <p className="text-sm text-muted">Link wird erzeugt …</p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="btn" disabled={!feedUrl} onClick={() => copy(feedUrl, "link")}>
           {copied === "link" ? "Kopiert" : "Monitor-Link kopieren"}
@@ -188,10 +234,17 @@ function FireTvLink({
         </button>
       </div>
       <p className="kicker mb-2 mt-5">Dein APK-Link</p>
-      <p className="text-pretty text-sm text-muted">Dieser Link gehört zu deiner Küche und bleibt nach jedem Update gleich. Auf dem Stick: Zurück-Taste (wo der Link eingetragen wird), dann „App aktualisieren“.</p>
+      <p className="text-pretty text-sm text-muted">
+        Dieser Link gehört zu deiner Küche und bleibt nach jedem Update gleich. Auf dem Stick: Zurück-Taste (wo der Link eingetragen wird), dann „App aktualisieren“.
+      </p>
       <p className="mt-2 break-all text-sm font-medium">{apk}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <a href={apk} className="btn" rel="noopener noreferrer" download="herd-monitor.apk">
+        <a
+          href={localApkUrl || apk}
+          className="btn"
+          rel="noopener noreferrer"
+          download="herd-monitor.apk"
+        >
           APK herunterladen
         </a>
         <button type="button" className="btn btn-ghost" onClick={() => copy(apk, "apk")}>
@@ -528,7 +581,11 @@ function MorePane({ herd }: { herd: Herd }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <FireTvLink feedUrl={herd.feedLink} boardId={board?.id ?? ""} code={board?.code ?? ""} onPush={herd.pushFeed} />
+      <FireTvLink
+        feedUrl={herd.feedLink}
+        onPush={herd.pushFeed}
+        onSaveFeedUrl={(nextUrl) => herd.saveBoard({ smeeUrl: nextUrl })}
+      />
       <section className="card p-4">
         <p className="kicker">Ort</p>
         <p className="mt-2 text-sm text-muted">{board?.city || "Noch kein Ort"}</p>
@@ -570,7 +627,11 @@ function MorePane({ herd }: { herd: Herd }) {
         <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ icsUrl: ics }).then(() => herd.refreshLive())}>
           Kalender speichern
         </button>
-        {herd.feed?.error ? <p className="mt-2 text-sm text-alert">{herd.feed.error}</p> : null}
+        {herd.feed?.error ? (
+          <p className={cn("mt-2 text-sm", herd.feed.error.includes("Apple-CORS") ? "text-muted" : "text-alert")}>
+            {herd.feed.error}
+          </p>
+        ) : null}
         {board?.icsUrl && !herd.feed?.error && herd.feed ? (
           <p className="mt-2 text-sm text-muted">{herd.feed.events.length === 0 ? "Keine Termine im Link." : `${herd.feed.events.length} Termine synchronisiert.`}</p>
         ) : null}
@@ -581,7 +642,11 @@ function MorePane({ herd }: { herd: Herd }) {
         <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ solix: { jsonUrl: solixUrl.trim() } })}>
           Solix speichern
         </button>
-        {herd.solix?.error ? <p className="mt-2 text-sm text-alert">{herd.solix.error}</p> : null}
+        {herd.solix?.error ? (
+          <p className={cn("mt-2 text-sm", herd.solix.error.includes("Fire TV Stick") ? "text-muted" : "text-alert")}>
+            {herd.solix.error}
+          </p>
+        ) : null}
         {herd.solix?.ok ? <p className="mt-2 text-sm text-muted">Akku {herd.solix.soc == null ? "ohne Prozent" : `${Math.round(herd.solix.soc)} %`}.</p> : null}
       </section>
     </div>

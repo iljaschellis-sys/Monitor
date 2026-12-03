@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { APK_RELEASE_URL } from "./board-types";
 
 export const APK_VERSION = "22";
-export const APK_RELEASE_URL =
-  "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
+export { APK_RELEASE_URL };
 
 export function buildPermanentApkUrl(_code?: string, _origin = ""): string {
   return APK_RELEASE_URL;

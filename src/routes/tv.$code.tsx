@@ -9,7 +9,7 @@ export const Route = createFileRoute("/tv/$code")({
 
 function TvMonitor() {
   const { code } = Route.useParams();
-  const herd = useHerd(code);
+  const herd = useHerd(code, { listenFeed: true });
   const [anchor] = useState(() => new Date().toISOString());
 
   return <MonitorView herd={herd} anchor={anchor} locked />;

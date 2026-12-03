@@ -576,26 +576,58 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       return { ok: false, apkUrl };
     }
 
+    const { stockTheme } = await import("./stock");
+    const {
+      normalizeMonitor,
+      normalizeSlots,
+      normalizeSolixChart,
+      normalizeVariation,
+    } = await import("./look");
+
+    const place = look.photoPlace ?? "off";
+    const photos =
+      place === "off"
+        ? []
+        : look.slideTheme === "eigen"
+          ? look.photoUrl
+            ? [look.photoUrl]
+            : []
+          : stockTheme(look.slideTheme).shots;
+
     const payload = {
       tz: board.tz,
       name: board.name,
+      city: board.city,
       lat: board.lat,
       lon: board.lon,
       ics: board.icsUrl,
       solixUrl: prefs?.solix?.jsonUrl ?? "",
       apkUrl,
+      theme: prefs?.theme ?? "auto",
       tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
       look: {
         ...look,
-        layout: look.monitor ?? "spalte",
-        chart: look.solixChart ?? "ring",
+        surface: normalizeVariation(look.surface),
+        layout: normalizeMonitor(look.monitor),
+        chart: normalizeSolixChart(look.solixChart),
+        slots: normalizeSlots(look.slots),
+        photos,
       },
       weather: data.weather ?? null,
       solix: data.solix ?? null,
-      events: merged.map((event) => ({
+      manualEvents: manual.map((event) => ({
+        id: event.id,
         title: event.title,
         starts: event.start,
         place: event.place ?? "",
+        allDay: event.allDay ?? false,
+      })),
+      events: merged.map((event) => ({
+        id: event.id,
+        title: event.title,
+        starts: event.start,
+        place: event.place ?? "",
+        allDay: event.allDay ?? false,
       })),
     };
 

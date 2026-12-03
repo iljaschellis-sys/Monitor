@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herd · Küchenmonitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  background: #fdfcf9;
+  color: #1c1917;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+:root {
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ed-stage {
+  --ed-bg: #fdfcf9;
+  --ed-bg-image: none;
+  --ed-sidebar: #f8f7f4;
+  --ed-panel: #ffffff;
+  --ed-ink: #1c1917;
+  --ed-muted: #78716c;
+  --ed-accent: #b83728;
+  --ed-faint: rgba(28, 25, 23, 0.08);
+  --ed-next-bg: #b83728;
+  --ed-next-fg: #ffffff;
+  --ed-next-row: rgba(184, 55, 40, 0.08);
+  --ed-font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --ed-font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --ed-radius: 0px;
+  --ed-time-weight: 400;
+  --ed-time-italic: normal;
+
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--ed-bg);
+  background-image: var(--ed-bg-image);
+  background-size: cover;
+  background-position: center;
+  color: var(--ed-ink);
+  font-family: var(--ed-font-body);
+}
+.ed-stage[data-variation="firetv"] {
+  --ed-bg: #121418;
+  --ed-bg-image: radial-gradient(circle at 16% 12%, #1d222a 0%, #121418 58%, #0d0f12 100%);
+  --ed-sidebar: rgba(23, 26, 31, 0.9);
+  --ed-panel: rgba(255, 255, 255, 0.06);
+  --ed-ink: #f7f4ee;
+  --ed-muted: rgba(247, 244, 238, 0.68);
+  --ed-accent: #e7a15a;
+  --ed-faint: rgba(255, 255, 255, 0.09);
+  --ed-next-bg: rgba(26, 18, 12, 0.16);
+  --ed-next-fg: #1a120c;
+  --ed-next-row: #e7a15a;
+  --ed-font-display: "Fraunces", Georgia, serif;
+  --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --ed-radius: 12px;
+  --ed-time-weight: 700;
+}
+.ed-stage[data-variation="pergament"] {
+  --ed-bg: #ebe3d6;
+  --ed-bg-image: radial-gradient(circle at 12% 8%, #f4dccb 0%, #ebe3d6 55%, #e5dccd 100%);
+  --ed-sidebar: #fcf8f2;
+  --ed-panel: rgba(252, 248, 242, 0.94);
+  --ed-ink: #1f1914;
+  --ed-muted: #6f6458;
+  --ed-accent: #c25128;
+  --ed-faint: rgba(31, 25, 20, 0.1);
+  --ed-next-bg: #c25128;
+  --ed-next-fg: #ffffff;
+  --ed-next-row: rgba(194, 81, 40, 0.11);
+  --ed-font-display: "Fraunces", Georgia, serif;
+  --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --ed-radius: 16px;
+  --ed-time-weight: 600;
+  --ed-time-italic: italic;
+}
+.ed-stage[data-variation="nordic"] {
+  --ed-bg: #f4f6f8;
+  --ed-bg-image: none;
+  --ed-sidebar: #e9eef3;
+  --ed-panel: #ffffff;
+  --ed-ink: #0f172a;
+  --ed-muted: #526071;
+  --ed-accent: #1d4ed8;
+  --ed-faint: rgba(15, 23, 42, 0.09);
+  --ed-next-bg: #1d4ed8;
+  --ed-next-fg: #ffffff;
+  --ed-next-row: rgba(29, 78, 216, 0.09);
+  --ed-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --ed-radius: 7px;
+  --ed-time-weight: 600;
+}
+.ed-stage[data-variation="botanik"] {
+  --ed-bg: #111c17;
+  --ed-bg-image: radial-gradient(circle at 18% 12%, #1b2e25 0%, #111c17 60%, #0b1410 100%);
+  --ed-sidebar: #182720;
+  --ed-panel: rgba(28, 46, 37, 0.9);
+  --ed-ink: #eef3ef;
+  --ed-muted: #9eb3a6;
+  --ed-accent: #84cc96;
+  --ed-faint: rgba(238, 243, 239, 0.11);
+  --ed-next-bg: #0b1410;
+  --ed-next-fg: #eef3ef;
+  --ed-next-row: #84cc96;
+  --ed-font-display: "Cormorant Garamond", Georgia, serif;
+  --ed-font-body: "Inter", system-ui, sans-serif;
+  --ed-radius: 7px;
+  --ed-time-weight: 400;
+}
+.ed-stage.ed-dark {
+  --ed-bg: #161412;
+  --ed-sidebar: rgba(28, 25, 23, 0.88);
+  --ed-panel: rgba(34, 31, 28, 0.92);
+  --ed-ink: #f5f2eb;
+  --ed-muted: #a8a29e;
+  --ed-accent: #e05a47;
+  --ed-faint: rgba(245, 242, 235, 0.12);
+  --ed-next-bg: #e05a47;
+  --ed-next-fg: #ffffff;
+  --ed-next-row: rgba(224, 90, 71, 0.16);
+}
+.ed-split {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  height: 100%;
+  min-height: 0;
+}
+.ed-hero {
+  padding: clamp(2rem, 5vw, 5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid var(--ed-faint);
+  min-width: 0;
+  min-height: 0;
+}
+.ed-has-photo .ed-hero { background: transparent; }
+.ed-has-photo .ed-sidebar { background: rgba(22, 20, 18, 0.84); }
+.ed-meta-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--ed-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+.ed-hero-time-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  margin: 1rem 0;
+}
+.ed-hero-time {
+  font-family: var(--ed-font-display);
+  font-size: clamp(5.2rem, 13.5vw, 13.5rem);
+  font-weight: var(--ed-time-weight);
+  font-style: var(--ed-time-italic);
+  line-height: 0.84;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+}
+.ed-hero-sec {
+  font-family: var(--ed-font-body);
+  font-size: 0.22em;
+  font-style: normal;
+  font-weight: 300;
+  letter-spacing: 0;
+  color: var(--ed-accent);
+  font-variant-numeric: tabular-nums;
+}
+.ed-hero-footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2rem;
+  align-items: end;
+}
+.ed-hero-date {
+  font-family: var(--ed-font-display);
+  font-size: clamp(1.75rem, 3.2vw, 3.35rem);
+  font-weight: 600;
+  line-height: 1.04;
+  margin-top: 0.45rem;
+}
+.ed-sidebar {
+  background: var(--ed-sidebar);
+  padding: clamp(1.75rem, 4vw, 3.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.5rem, 3.2vh, 2.75rem);
+  overflow-y: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.ed-sidebar-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.ed-weather-widget {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+.ed-temp-val {
+  font-family: var(--ed-font-display);
+  font-size: clamp(3.2rem, 4.8vw, 5rem);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ed-wmark {
+  font-size: 2rem;
+  color: var(--ed-accent);
+}
+.ed-weather-details {
+  font-size: 0.94rem;
+  color: var(--ed-muted);
+  line-height: 1.56;
+}
+.ed-weather-city {
+  color: var(--ed-ink);
+  font-weight: 600;
+}
+.ed-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.ed-agenda-day {
+  border-top: 2px solid var(--ed-ink);
+  padding-top: 1rem;
+}
+.ed-stage[data-variation="firetv"] .ed-agenda-day,
+.ed-stage[data-variation="botanik"] .ed-agenda-day {
+  border-top-width: 1px;
+  border-top-color: var(--ed-faint);
+}
+.ed-day-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.ed-day-title h3 {
+  font-family: var(--ed-font-display);
+  font-size: 2.05rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+}
+.ed-event-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--ed-faint);
+  border-radius: calc(var(--ed-radius) * 0.55);
+}
+.ed-stage[data-variation="firetv"] .ed-event-row,
+.ed-stage[data-variation="pergament"] .ed-event-row,
+.ed-stage[data-variation="botanik"] .ed-event-row {
+  background: var(--ed-panel);
+  border-bottom: none;
+  padding: 0.68rem 0.9rem;
+  margin-bottom: 0.35rem;
+}
+.ed-event-row-next {
+  background: var(--ed-next-row) !important;
+  padding: 0.78rem 0.75rem;
+  margin: 0 -0.75rem;
+}
+.ed-stage[data-variation="firetv"] .ed-event-row-next,
+.ed-stage[data-variation="botanik"] .ed-event-row-next {
+  margin: 0 0 0.35rem;
+  padding: 0.72rem 0.9rem;
+  color: #141210;
+}
+.ed-event-time {
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  min-width: 5.5rem;
+  color: var(--ed-muted);
+}
+.ed-event-row-next .ed-event-time {
+  color: var(--ed-accent);
+  font-weight: 700;
+}
+.ed-stage[data-variation="firetv"] .ed-event-row-next .ed-event-time,
+.ed-stage[data-variation="botanik"] .ed-event-row-next .ed-event-time {
+  color: #141210;
+}
+.ed-event-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed-next-pill {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: var(--ed-next-bg);
+  color: var(--ed-next-fg);
+  padding: 0.25rem 0.6rem;
+  border-radius: 2px;
+}
+.ed-loading-state {
+  font-family: var(--ed-font-display);
+  font-style: italic;
+  font-size: 1.2rem;
+  color: var(--ed-muted);
+  border: 1px solid var(--ed-faint);
+  border-radius: var(--ed-radius);
+  padding: 1.35rem;
+  text-align: center;
+  background: var(--ed-panel);
+}
+.ed-solix-card {
+  border: 1px solid var(--ed-faint);
+  border-radius: var(--ed-radius);
+  background: var(--ed-panel);
+  padding: 1rem 1.2rem;
+}
+.ed-grid {
+  display: grid;
+  gap: 1px;
+  background: var(--ed-faint);
+  height: 100%;
+  min-height: 0;
+}
+.ed-stage[data-variation="firetv"] .ed-grid,
+.ed-stage[data-variation="pergament"] .ed-grid,
+.ed-stage[data-variation="botanik"] .ed-grid {
+  gap: 0.9rem;
+  padding: 1.1rem 1.3rem;
+  background: transparent;
+}
+.ed-grid .ed-zone {
+  background: var(--ed-bg);
+  padding: 1.4rem 1.65rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.ed-stage[data-variation="firetv"] .ed-grid .ed-zone,
+.ed-stage[data-variation="pergament"] .ed-grid .ed-zone,
+.ed-stage[data-variation="botanik"] .ed-grid .ed-zone {
+  border-radius: var(--ed-radius);
+  background: var(--ed-sidebar);
+  border: 1px solid var(--ed-faint);
+}
+.ed-grid .ed-zone-cal,
+.ed-grid .ed-zone-solix {
+  background: var(--ed-sidebar);
+}
+.ed-has-photo .ed-grid { background: transparent; }
+.ed-has-photo .ed-grid .ed-zone { background: rgba(22, 20, 18, 0.7); }
+.ed-grid[data-layout="buehne"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1.05fr auto minmax(0, 1.2fr);
+  grid-template-areas: "clock clock" "weather solix" "cal cal";
+}
+.ed-grid[data-layout="leiste"] {
+  grid-template-columns: 1.2fr 0.95fr 0.95fr 1.2fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "clock date weather solix" "cal cal cal cal";
+}
+.ed-grid[data-layout="kacheln"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  grid-template-areas: "clock weather" "solix cal";
+}
+.ed-grid[data-layout="poster"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1.1fr auto minmax(0, 1fr);
+  grid-template-areas: "clock clock" "date weather" "cal solix";
+}
+.ed-grid[data-layout="fokus"] {
+  grid-template-columns: 1.45fr 0.85fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas: "cal clock" "cal weather" "cal date" "cal solix";
+}
+.ed-grid[data-layout="streifen"] {
+  grid-template-columns: 0.78fr 1.32fr 0.9fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "clock cal weather" "date cal solix";
+}
+.ed-grid[data-layout="rahmen"] {
+  grid-template-columns: 0.85fr 1.2fr 0.85fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "date clock weather" "cal cal solix";
+}
+.ed-grid[data-layout="stapel"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  grid-template-areas: "clock" "date" "weather" "solix" "cal";
+}
+.ed-grid[data-layout="wetter"] {
+  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "weather clock" "weather date" "solix cal";
+}
+.ed-grid[data-layout="woche"] {
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: minmax(0, 1.35fr) auto auto;
+  grid-template-areas: "cal cal cal" "clock date weather" "solix solix solix";
+}
+.ed-grid[data-layout="notiz"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "clock weather" "solix solix" "cal cal";
+}
+.ed-zone-clock { grid-area: clock; }
+.ed-zone-date { grid-area: date; }
+.ed-zone-weather { grid-area: weather; }
+.ed-zone-solix { grid-area: solix; }
+.ed-zone-cal { grid-area: cal; }
+.ed-grid .ed-hero-time { font-size: clamp(3.5rem, 6.2vw, 6.2rem); }
+.ed-grid .ed-hero-date { font-size: clamp(1.35rem, 2.2vw, 2.25rem); margin-top: 0; }
+.slot-xs .ed-hero-time { font-size: clamp(3.2rem, 7vw, 6.8rem); }
+.slot-s .ed-hero-time { font-size: clamp(4.2rem, 9.5vw, 9.2rem); }
+.slot-l .ed-hero-time { font-size: clamp(5.5rem, 13.5vw, 13.5rem); }
+.slot-xs .ed-hero-date { font-size: 1.45rem; }
+.slot-l .ed-hero-date { font-size: clamp(2rem, 3.4vw, 3.5rem); }
+.slot-xs .ed-temp-val { font-size: 2.4rem; }
+.slot-l .ed-temp-val { font-size: clamp(3.6rem, 5.2vw, 5.4rem); }
+[hidden] { display: none !important; }
+
+/* Solix cards inside sidebar/grid */
+.solix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+.solix-tile { background: var(--ed-bg); border: 1px solid var(--ed-faint); border-radius: calc(var(--ed-radius) * 0.75); padding: 0.7rem 0.85rem; }
+.solix-tile-lbl { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ed-muted); display: flex; align-items: center; gap: 0.35rem; }
+.solix-dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+.solix-tile b { display: block; font-size: 1.35rem; font-weight: 600; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.solix-ring-row { display: flex; gap: 1.15rem; align-items: center; }
+.solix-meters { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
+.solix-bar-lbl { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--ed-muted); }
+.solix-bar-lbl strong { color: var(--ed-ink); font-variant-numeric: tabular-nums; }
+.solix-bar { height: 7px; border-radius: 99px; background: var(--ed-faint); overflow: hidden; margin-top: 3px; }
+.solix-bar i { display: block; height: 100%; border-radius: 99px; }
+.solix-cols { display: flex; align-items: flex-end; gap: 0.9rem; height: 105px; padding-top: 0.5rem; }
+.solix-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.25rem; }
+.solix-shaft { width: 100%; max-width: 48px; border-radius: 8px 8px 3px 3px; min-height: 6px; }
+.solix-hint { margin-top: 0.65rem; font-family: var(--font-mono); font-size: 0.68rem; color: var(--ed-muted); }
+.flow { display: flex; flex-direction: column; gap: 0.45rem; }
+.flow-top { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.84rem; }
+.flow-top p { color: var(--ed-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.flow-top b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.flow-end { text-align: right; }
+.flow-house { width: 100%; max-height: 120px; }
+.flow-live { stroke-dasharray: 8 6; animation: flow-move 1.6s linear infinite; }
+.flow-extra { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ed-muted); }
+@keyframes flow-move { to { stroke-dashoffset: -28; } }
+</style>
+</head>
+<body>
+<div id="stage" class="ed-stage" data-variation="editorial">
+  <!-- Split Layout ("spalte") -->
+  <div id="splitView" class="ed-split">
+    <main class="ed-hero">
+      <div class="ed-meta-label">Aktuelle Zeit</div>
+      <div id="splitClockWrap" class="ed-hero-time-wrap" data-block="clock">
+        <p id="splitClock" class="ed-hero-time"><span id="splitHm">--:--</span><span id="splitSec" class="ed-hero-sec"></span></p>
+      </div>
+      <div class="ed-hero-footer">
+        <div id="splitDateWrap" data-block="date">
+          <div class="ed-meta-label">Datum</div>
+          <h1 id="splitDate" class="ed-hero-date">–</h1>
+        </div>
+        <div style="text-align:right;align-self:end">
+          <div id="splitPlaceLabel" class="ed-meta-label" style="justify-content:flex-end">Berlin · Küchenmonitor</div>
+        </div>
+      </div>
+    </main>
+    <aside class="ed-sidebar">
+      <section id="splitWeatherWrap" class="ed-sidebar-block" data-block="weather">
+        <div class="ed-meta-label">Wetter</div>
+        <div id="splitWeather"></div>
+      </section>
+      <section id="splitCalWrap" class="ed-sidebar-block" data-block="calendar">
+        <div class="ed-meta-label">Kommende Termine</div>
+        <div id="splitAgenda"></div>
+      </section>
+      <section id="splitSolixWrap" class="ed-sidebar-block" data-block="solix">
+        <div class="ed-meta-label">Energie · Solix</div>
+        <div id="splitSolix"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Grid Layout (all other 11 layouts) -->
+  <div id="gridView" class="ed-grid" data-layout="buehne" hidden>
+    <section class="ed-zone ed-zone-clock" data-block="clock">
+      <div class="ed-meta-label">Uhrzeit</div>
+      <p id="gridClock" class="ed-hero-time"><span id="gridHm">--:--</span><span id="gridSec" class="ed-hero-sec"></span></p>
+    </section>
+    <section class="ed-zone ed-zone-date" data-block="date">
+      <div class="ed-meta-label">Datum</div>
+      <p id="gridDate" class="ed-hero-date">–</p>
+    </section>
+    <section class="ed-zone ed-zone-weather" data-block="weather">
+      <div class="ed-meta-label">Wetter</div>
+      <div id="gridWeather"></div>
+    </section>
+    <section class="ed-zone ed-zone-solix" data-block="solix">
+      <div class="ed-meta-label">Solix</div>
+      <div id="gridSolix"></div>
+    </section>
+    <section class="ed-zone ed-zone-cal" data-block="calendar">
+      <div class="ed-meta-label">Kalender</div>
+      <div id="gridAgenda"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const FEED = "__FEED__";
+const state = {
+  tz: "Europe/Berlin",
+  city: "Berlin",
+  name: "Monitor",
+  hour12: false,
+  seconds: true,
+  days: 2,
+  allDay: true,
+  lat: 52.52,
+  lon: 13.405,
+  ics: "",
+  solixUrl: ""
+};
+let slides = [];
+let slideAt = 0;
+let slideMs = 30000;
+let slideWait = 0;
+const CHARTS = ["ring", "dashboard", "fluss", "bilanz", "kacheln", "saeulen", "zeile"];
+const C = { solar: "#E2A322", home: "#E07A3D", grid: "#D25B4A", export: "#3E9B6D", battery: "#3AA89A" };
+let phoneChart = "ring";
+
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+function esc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function zonedClockParts(tz, now) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    }).formatToParts(now);
+    const map = {};
+    parts.forEach(function (p) { if (p.type !== "literal") map[p.type] = p.value; });
+    let h = Number(map.hour || 0);
+    if (h === 24) h = 0;
+    return {
+      year: Number(map.year || now.getFullYear()),
+      month: Number(map.month || now.getMonth() + 1),
+      day: Number(map.day || now.getDate()),
+      hour: h,
+      minute: Number(map.minute || now.getMinutes()),
+      second: Number(map.second || now.getSeconds())
+    };
+  } catch (e) {
+    return {
+      year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate(),
+      hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds()
+    };
+  }
+}
+
+function tick() {
+  const now = new Date();
+  const p = zonedClockParts(state.tz, now);
+  let hour = p.hour;
+  let meridian = "";
+  if (state.hour12) {
+    meridian = hour >= 12 ? " nachm." : " vorm.";
+    hour = hour % 12 || 12;
+  }
+  const hm = pad(hour) + ":" + pad(p.minute);
+  const sec = state.seconds ? pad(p.second) + meridian : meridian;
+  const splitHm = document.getElementById("splitHm");
+  const splitSec = document.getElementById("splitSec");
+  const gridHm = document.getElementById("gridHm");
+  const gridSec = document.getElementById("gridSec");
+  if (splitHm) splitHm.textContent = hm;
+  if (splitSec) splitSec.textContent = sec;
+  if (gridHm) gridHm.textContent = hm;
+  if (gridSec) gridSec.textContent = sec;
+
+  const dateText = now.toLocaleDateString("de-DE", {
+    timeZone: state.tz, weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
+  const splitDate = document.getElementById("splitDate");
+  const gridDate = document.getElementById("gridDate");
+  if (splitDate) splitDate.textContent = dateText;
+  if (gridDate) gridDate.textContent = dateText;
+}
+
+function sky(code) {
+  if (code == null) return "";
+  if (code === 0) return "Klar";
+  if (code <= 2) return "Heiter";
+  if (code === 3) return "Bewölkt";
+  if (code <= 48) return "Nebel";
+  if (code <= 57) return "Nieselregen";
+  if (code <= 67) return "Regen";
+  if (code <= 77) return "Schnee";
+  if (code <= 82) return "Schauer";
+  if (code <= 86) return "Schneeschauer";
+  return "Gewitter";
+}
+
+function skyMark(code) {
+  if (code == null) return "";
+  if (code === 0) return "☀";
+  if (code <= 2) return "⛅";
+  if (code <= 48) return "☁";
+  if (code <= 67 || (code >= 80 && code <= 82)) return "🌧";
+  if (code <= 77 || (code >= 85 && code <= 86)) return "❄";
+  return "⚡";
+}
+
+function safeBgUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s.indexOf("https://") === 0 || s.indexOf("data:image/svg+xml") === 0) {
+    if (/["'\\<>\s]/.test(s)) return "";
+    return s;
+  }
+  return "";
+}
+
+function showPhoto(url) {
+  const stage = document.getElementById("stage");
+  if (!stage) return;
+  const clean = safeBgUrl(url);
+  if (clean) {
+    stage.classList.add("ed-has-photo", "ed-dark");
+    stage.style.backgroundImage = 'linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("' + clean + '")';
+  } else {
+    stage.classList.remove("ed-has-photo");
+    stage.style.backgroundImage = "";
+  }
+}
+
+function watts(value) {
+  if (value == null) return "–";
+  const abs = Math.abs(value);
+  return abs >= 1000 ? (abs / 1000).toFixed(1).replace(".", ",") + " kW" : Math.round(abs) + " W";
+}
+
+function gridName(value) {
+  if (value == null) return "Netz";
+  if (value < -40) return "Einspeisung";
+  if (value > 40) return "Bezug";
+  return "Netz";
+}
+
+function chosenChart(fromPhone) {
+  if (fromPhone && fromPhone !== phoneChart) {
+    phoneChart = fromPhone;
+    try { localStorage.removeItem("solix-local"); } catch (e) {}
+  }
+  let local = "";
+  try { local = localStorage.getItem("solix-local") || ""; } catch (e) {}
+  if (CHARTS.indexOf(local) >= 0) return local;
+  return CHARTS.indexOf(fromPhone) >= 0 ? fromPhone : "ring";
+}
+
+function solixFlowHtml(s) {
+  const gridOut = s.gridW != null && s.gridW < -40;
+  const bat = (s.soc == null ? "–" : Math.round(s.soc) + " %") + " · " + watts(s.batteryW);
+  const on = function (val) { return Math.abs(val || 0) > 30 ? ' class="flow-live"' : ""; };
+  const svg = '<svg class="flow-house" viewBox="0 0 640 250">'
+    + '<ellipse cx="320" cy="228" rx="250" ry="16" fill="rgba(28,25,23,.08)"></ellipse>'
+    + '<path d="M468 132 H600 V214 H468 Z" fill="#dfe7f0"></path>'
+    + '<path d="M478 148 H590 V206 H478 Z" fill="#c9d4e2"></path>'
+    + '<path d="M78 132 H468 V220 H78 Z" fill="#f7fafc"></path>'
+    + '<path d="M78 156 H468 M78 180 H468 M78 204 H468" stroke="#e4ebf2" stroke-width="2"></path>'
+    + '<path d="M58 134 L268 58 L468 134 Z" fill="#2a3340"></path>'
+    + '<path d="M468 134 L548 96 L610 134 Z" fill="#2a3340"></path>'
+    + '<rect x="118" y="86" width="34" height="18" fill="#141a22" transform="rotate(-16 135 95)"></rect>'
+    + '<rect x="162" y="74" width="34" height="18" fill="#141a22" transform="rotate(-16 179 83)"></rect>'
+    + '<rect x="206" y="62" width="34" height="18" fill="#141a22" transform="rotate(-16 223 71)"></rect>'
+    + '<rect x="500" y="104" width="28" height="14" fill="#141a22" transform="rotate(16 514 111)"></rect>'
+    + '<path d="M300 108 L352 84 L404 108 V134 H300 Z" fill="#f7fafc"></path>'
+    + '<rect x="338" y="104" width="22" height="22" rx="2" fill="#ffe3a8"></rect>'
+    + '<rect x="108" y="158" width="42" height="48" rx="2" fill="#ffe3a8"></rect>'
+    + '<rect x="164" y="158" width="28" height="48" rx="2" fill="#ffe7c2"></rect>'
+    + '<rect x="390" y="156" width="34" height="52" rx="2" fill="#d7e4f4"></rect>'
+    + '<rect x="286" y="196" width="40" height="20" rx="3" fill="#1c2430"></rect>'
+    + '<line' + on(s.solarW) + ' x1="210" y1="92" x2="210" y2="168" stroke="#f2c14e" stroke-width="3"></line>'
+    + '<line' + on(s.homeW) + ' x1="470" y1="110" x2="470" y2="168" stroke="#7eb6ff" stroke-width="3"></line>'
+    + '<line' + on(s.batteryW) + ' x1="306" y1="168" x2="306" y2="196" stroke="#7ddec8" stroke-width="3"></line>'
+    + '<line' + on(s.gridW) + ' x1="520" y1="190" x2="580" y2="214" stroke="#9db7d8" stroke-width="3"></line>'
+    + '<rect x="262" y="146" width="72" height="26" rx="13" fill="#243041"></rect>'
+    + '<text x="298" y="164" text-anchor="middle" fill="#fff" font-size="14" font-family="sans-serif">' + esc(watts(s.batteryW)) + '</text>'
+    + '</svg>';
+  const strings = [s.pv1W, s.pv2W, s.pv3W, s.pv4W].map(function (v, idx) {
+    return v == null ? "" : "PV" + (idx + 1) + " " + watts(v);
+  }).filter(Boolean);
+  if (s.totalKwh != null) strings.push(Math.round(s.totalKwh) + " kWh");
+  if (s.savedEur != null) strings.push(Math.round(s.savedEur) + " €");
+  return '<div class="flow"><div class="flow-top"><div><p>Solarbetrieb</p><b>' + esc(watts(s.solarW)) + '</b></div><div class="flow-end"><p>Hauslast</p><b>' + esc(watts(s.homeW)) + '</b></div></div>'
+    + svg
+    + '<div class="flow-top"><div><p>Solarbank</p><b>' + esc(bat) + '</b></div><div class="flow-end"><p>' + (gridOut ? "Einspeisung" : "Aus Netz") + '</p><b>' + esc(watts(s.gridW)) + '</b></div></div>'
+    + (strings.length ? '<p class="flow-extra">' + esc(strings.join(" · ")) + '</p>' : "")
+    + '</div>';
+}
+
+function solixTile(label, val, color) {
+  return '<div class="solix-tile"><span class="solix-tile-lbl"><i class="solix-dot" style="background:' + color + '"></i>' + esc(label) + '</span><b>' + esc(val) + '</b></div>';
+}
+
+function solixBar(label, val, color, peak) {
+  const pct = val == null || val === 0 ? 0 : Math.max(6, Math.min(100, Math.round(Math.abs(val) / peak * 100)));
+  return '<div><div class="solix-bar-lbl"><span>' + esc(label) + '</span><strong>' + esc(watts(val)) + '</strong></div><div class="solix-bar"><i style="width:' + pct + '%;background:' + color + '"></i></div></div>';
+}
+
+function renderSolixHtml(s, chart) {
+  if (!s || s.ok === false || (s.solarW == null && s.homeW == null && s.soc == null)) {
+    return '<div class="ed-loading-state">' + esc((s && (s.error || s.status)) || "Solix wird geladen...") + '</div>';
+  }
+  if (chart === "fluss") {
+    return '<div class="ed-solix-card">' + solixFlowHtml(s) + '</div>';
+  }
+  const gridColor = s.gridW != null && s.gridW < -40 ? C.export : C.grid;
+  const socNum = s.soc == null ? 0 : Math.max(0, Math.min(100, Math.round(s.soc)));
+  const soc = s.soc == null ? "–" : socNum + " %";
+  const peak = Math.max(500, Math.abs(s.solarW || 0), Math.abs(s.homeW || 0), Math.abs(s.gridW || 0));
+  let main = "";
+  if (chart === "ring") {
+    const r = 34;
+    const c = 2 * Math.PI * r;
+    const off = c * (1 - socNum / 100);
+    const ring = '<svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="var(--ed-faint)" stroke-width="8"></circle><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + C.battery + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"></circle><text x="43" y="48" text-anchor="middle" fill="var(--ed-ink)" font-size="16" font-weight="600">' + esc(soc) + '</text></svg>';
+    main = '<div class="solix-ring-row">' + ring + '<div class="solix-meters">'
+      + solixBar("Solar", s.solarW, C.solar, peak)
+      + solixBar("Haus", s.homeW, C.home, peak)
+      + solixBar(gridName(s.gridW), s.gridW, gridColor, peak)
+      + '</div></div>';
+  } else if (chart === "saeulen") {
+    const cols = [["Solar", s.solarW, C.solar], ["Haus", s.homeW, C.home], [gridName(s.gridW), s.gridW, gridColor]];
+    main = '<div class="solix-cols">' + cols.map(function (item) {
+      const h = item[1] == null ? 8 : Math.max(8, Math.min(100, Math.round(Math.abs(item[1]) / peak * 100)));
+      return '<div class="solix-col"><span style="font-size:0.74rem;font-weight:600">' + esc(watts(item[1])) + '</span><div class="solix-shaft" style="height:' + h + '%;background:' + item[2] + '"></div><span style="font-size:0.7rem;color:var(--ed-muted)">' + esc(item[0]) + '</span></div>';
+    }).join("") + '<div class="solix-col"><b>' + esc(soc) + '</b><span style="font-size:0.7rem;color:var(--ed-muted)">Akku</span></div></div>';
+  } else if (chart === "zeile") {
+    main = '<div class="solix-grid" style="grid-template-columns:repeat(4,1fr)">'
+      + solixTile("Akku", soc, C.battery) + solixTile("Solar", watts(s.solarW), C.solar)
+      + solixTile("Haus", watts(s.homeW), C.home) + solixTile(gridName(s.gridW), watts(s.gridW), gridColor)
+      + '</div>';
+  } else if (chart === "bilanz") {
+    main = '<div class="solix-meters">'
+      + solixBar("Akku (" + soc + ")", s.batteryW, C.battery, peak)
+      + solixBar("Solar", s.solarW, C.solar, peak)
+      + solixBar("Haus", s.homeW, C.home, peak)
+      + solixBar(gridName(s.gridW), s.gridW, gridColor, peak)
+      + '</div>';
+  } else {
+    main = '<div class="solix-grid">'
+      + solixTile("Akku", soc, C.battery) + solixTile("Solar", watts(s.solarW), C.solar)
+      + solixTile("Haus", watts(s.homeW), C.home) + solixTile(gridName(s.gridW), watts(s.gridW), gridColor)
+      + '</div>';
+  }
+  const bits = [];
+  if (s.batteryW != null || s.batteryStatus || s.status) bits.push("Speicher " + watts(s.batteryW) + (s.batteryStatus || s.status ? " " + (s.batteryStatus || s.status) : ""));
+  if (s.totalKwh != null) bits.push(Math.round(s.totalKwh) + " kWh");
+  if (s.savedEur != null) bits.push(Math.round(s.savedEur) + " €");
+  const pv = [s.pv1W, s.pv2W, s.pv3W, s.pv4W].map(function (v, idx) { return v == null ? "" : "PV" + (idx + 1) + " " + watts(v); }).filter(Boolean).join(" · ");
+  const extra = [bits.join(" · "), pv].filter(Boolean).join(" · ");
+  return '<div class="ed-solix-card">' + main + (extra ? '<p class="solix-hint">' + esc(extra) + '</p>' : '') + '</div>';
+}
+
+function renderWeatherHtml(w, city) {
+  if (!w || w.temp == null) {
+    return '<div class="ed-weather-details"><span class="ed-weather-city">' + esc(city || "Berlin") + '</span><br>Wetterdaten werden geladen …</div>';
+  }
+  const rain = w.rainChance != null ? " · " + Math.round(w.rainChance) + "% Regen" : "";
+  return '<div class="ed-weather-widget"><div class="ed-temp-val">' + Math.round(w.temp) + '°<span class="ed-wmark">' + skyMark(w.code) + '</span></div>'
+    + '<div class="ed-weather-details"><span class="ed-weather-city">' + esc(city || "Berlin") + '</span><br>'
+    + esc(sky(w.code)) + ' · ' + Math.round(w.low != null ? w.low : w.temp) + '°–' + Math.round(w.high != null ? w.high : w.temp) + '°<br>'
+    + Math.round(w.wind || 0) + ' km/h Wind' + esc(rain) + '</div></div>';
+}
+
+function ymdInZone(iso) {
+  const raw = String(iso || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: state.tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+function addDay(ymd, days) {
+  const parts = String(ymd || "").split("-");
+  if (parts.length < 3) return ymd;
+  const date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function eventSortMs(ev) {
+  const raw = String(ev.starts || ev.start || "").trim();
+  if (ev.allDay || /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const ms = Date.parse(raw.slice(0, 10) + "T00:00:00");
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function renderAgendaHtml(events) {
+  const list = Array.isArray(events) ? events : [];
+  const today = ymdInZone(new Date().toISOString());
+  const tomorrow = addDay(today, 1);
+  const maxYmd = addDay(today, Math.max(0, (state.days || 2) - 1));
+  const weekdays = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  const monthsShort = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+
+  const groups = {};
+  const upcoming = [];
+  list.forEach(function (ev) {
+    const rawStart = String(ev.starts || ev.start || "").trim();
+    if (!rawStart) return;
+    const allDay = ev.allDay === true || /^\d{4}-\d{2}-\d{2}$/.test(rawStart);
+    if (allDay && state.allDay === false) return;
+    const key = ymdInZone(rawStart);
+    if (!key || key < today || key > maxYmd) return;
+    if (!allDay) {
+      const at = Date.parse(rawStart);
+      if (!Number.isNaN(at) && at < Date.now() - 30 * 60000) return;
+    }
+    const norm = { title: ev.title || "Termin", starts: rawStart, allDay: allDay, key: key };
+    upcoming.push(norm);
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(norm);
+  });
+
+  const order = Object.keys(groups).sort();
+  if (!order.length) {
+    return '<div class="ed-loading-state">Keine kommenden Termine</div>';
+  }
+  upcoming.sort(function (a, b) {
+    return eventSortMs(a) - eventSortMs(b) || a.title.localeCompare(b.title);
+  });
+  const nextEv = upcoming.find(function (e) {
+    return !e.allDay && Date.parse(e.starts) >= Date.now();
+  }) || upcoming[0];
+
+  return '<div class="ed-agenda-list">' + order.map(function (ymd) {
+    const d = new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+    const dayName = ymd === today ? "Heute" : ymd === tomorrow ? "Morgen" : (weekdays[d.getDay()] || ymd);
+    const fullDate = pad(d.getDate()) + " " + (monthsShort[d.getMonth()] || "") + " " + d.getFullYear();
+    const rows = groups[ymd].slice().sort(function (a, b) {
+      return eventSortMs(a) - eventSortMs(b) || a.title.localeCompare(b.title);
+    }).map(function (ev) {
+      const isNext = nextEv && ev.starts === nextEv.starts && ev.title === nextEv.title;
+      let timeText = "Ganztägig";
+      if (!ev.allDay) {
+        const dt = new Date(ev.starts);
+        timeText = Number.isNaN(dt.getTime()) ? "" : dt.toLocaleTimeString("de-DE", {
+          timeZone: state.tz, hour: "2-digit", minute: "2-digit", hour12: state.hour12
+        });
+      }
+      return '<div class="ed-event-row' + (isNext ? ' ed-event-row-next' : '') + '">'
+        + '<span class="ed-event-time">' + esc(timeText) + '</span>'
+        + '<span class="ed-event-name">' + esc(ev.title) + '</span>'
+        + (isNext ? '<span class="ed-next-pill">Nächster</span>' : '')
+        + '</div>';
+    }).join("");
+    return '<div class="ed-agenda-day"><div class="ed-day-title"><h3>' + esc(dayName) + '</h3><span class="ed-meta-label">' + esc(fullDate) + '</span></div><div>' + rows + '</div></div>';
+  }).join("") + '</div>';
+}
+
+function applySlots(raw) {
+  const sizes = {};
+  if (raw && typeof raw === "object") {
+    Object.keys(raw).forEach(function (k) {
+      if (raw[k] && raw[k].size) sizes[k] = raw[k].size;
+    });
+  } else if (typeof raw === "string") {
+    raw.split(",").forEach(function (part) {
+      const bits = part.split(":");
+      if (bits.length >= 3) sizes[bits[0]] = bits[2] || "m";
+    });
+  }
+  ["clock", "date", "weather", "calendar", "solix"].forEach(function (id) {
+    const sz = sizes[id] || (id === "clock" ? "l" : "m");
+    document.querySelectorAll('[data-block="' + id + '"]').forEach(function (el) {
+      el.classList.remove("slot-xs", "slot-s", "slot-m", "slot-l");
+      el.classList.add("slot-" + sz);
+    });
+  });
+}
+
+function setHidden(id, hide) {
+  document.querySelectorAll('[data-block="' + id + '"]').forEach(function (el) {
+    el.hidden = Boolean(hide);
+  });
+}
+
+function apply(data) {
+  if (!data || typeof data !== "object") return;
+  let stamp = "";
+  try { stamp = JSON.stringify(data); } catch (e) { stamp = ""; }
+  if (stamp && stamp === window.__stamp) return;
+  window.__stamp = stamp;
+  window.__last = data;
+
+  state.tz = data.tz || state.tz;
+  if (data.city) state.city = data.city;
+  if (data.name) state.name = data.name;
+  const look = data.look || {};
+  const tools = data.tools || {};
+  state.hour12 = look.hour12 === true;
+  state.seconds = look.seconds !== false;
+  state.days = typeof look.days === "number" ? look.days : 2;
+  state.allDay = look.allDay !== false;
+
+  const variation = ["editorial", "firetv", "pergament", "nordic", "botanik"].indexOf(look.surface) >= 0 ? look.surface : "editorial";
+  const stage = document.getElementById("stage");
+  stage.dataset.variation = variation;
+
+  const layout = look.layout && look.layout !== "frei" ? look.layout : (look.monitor && look.monitor !== "frei" ? look.monitor : "spalte");
+  const splitView = document.getElementById("splitView");
+  const gridView = document.getElementById("gridView");
+  if (layout === "spalte") {
+    splitView.hidden = false;
+    gridView.hidden = true;
+  } else {
+    splitView.hidden = true;
+    gridView.hidden = false;
+    gridView.dataset.layout = layout;
+  }
+
+  slides = Array.isArray(look.photos) && look.photos.length ? look.photos : (look.photoUrl ? [look.photoUrl] : (look.photo ? [look.photo] : []));
+  slideMs = Math.max(10, look.slideSeconds || 30) * 1000;
+  const hasPhoto = slides.length > 0 && look.photoPlace !== "off";
+  if (hasPhoto) {
+    showPhoto(slides[0]);
+  } else {
+    showPhoto("");
+  }
+  if (data.theme === "dark" || hasPhoto) stage.classList.add("ed-dark");
+  else stage.classList.remove("ed-dark");
+
+  applySlots(look.slots);
+  setHidden("clock", tools.clock === false);
+  setHidden("date", tools.date === false);
+  setHidden("weather", tools.weather === false);
+  setHidden("calendar", tools.calendar === false);
+  setHidden("solix", tools.solix === false);
+
+  const placeEl = document.getElementById("splitPlaceLabel");
+  if (placeEl) placeEl.textContent = (state.city || "Küche") + " · Küchenmonitor";
+
+  if (typeof data.lat === "number") state.lat = data.lat;
+  if (typeof data.lon === "number") state.lon = data.lon;
+  if (typeof data.ics === "string") state.ics = data.ics;
+  if (typeof data.solixUrl === "string") state.solixUrl = data.solixUrl;
+  if (window.Monitor && window.Monitor.sources) {
+    window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: state.ics || "", solix: state.solixUrl || "" }));
+  }
+  if (data.apkUrl && window.Monitor && window.Monitor.apk) {
+    window.Monitor.apk(String(data.apkUrl));
+  }
+
+  const weatherHtml = renderWeatherHtml(data.weather, state.city);
+  document.getElementById("splitWeather").innerHTML = weatherHtml;
+  document.getElementById("gridWeather").innerHTML = weatherHtml;
+
+  const agendaHtml = renderAgendaHtml(data.events);
+  document.getElementById("splitAgenda").innerHTML = agendaHtml;
+  document.getElementById("gridAgenda").innerHTML = agendaHtml;
+
+  const chart = chosenChart(look.chart || look.solixChart || "");
+  const solixHtml = renderSolixHtml(data.solix, chart);
+  document.getElementById("splitSolix").innerHTML = solixHtml;
+  document.getElementById("gridSolix").innerHTML = solixHtml;
+
+  try { localStorage.setItem("monitor", JSON.stringify(data)); } catch (e) {}
+  tick();
+}
+
+document.addEventListener("keydown", function (ev) {
+  const key = ev.keyCode || ev.which;
+  if (key !== 21 && key !== 22 && ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+  ev.preventDefault();
+  const cur = chosenChart(phoneChart);
+  let idx = CHARTS.indexOf(cur);
+  idx = (key === 21 || ev.key === "ArrowLeft") ? (idx + CHARTS.length - 1) % CHARTS.length : (idx + 1) % CHARTS.length;
+  try { localStorage.setItem("solix-local", CHARTS[idx]); } catch (e) {}
+  window.__stamp = "";
+  if (window.__last) apply(window.__last);
+});
+
+setInterval(function () {
+  if (slides.length < 2) return;
+  slideWait += 1000;
+  if (slideWait < slideMs) return;
+  slideWait = 0;
+  slideAt = (slideAt + 1) % slides.length;
+  showPhoto(slides[slideAt]);
+}, 1000);
+
+function num(value) { return typeof value === "number" && isFinite(value) ? value : null; }
+function liveSolix(text) {
+  let row; try { row = JSON.parse(text); } catch (e) { return null; }
+  if (!row || typeof row !== "object") return null;
+  return {
+    ok: true,
+    soc: num(row.soc != null ? row.soc : row.battery_soc),
+    solarW: num(row.solarW != null ? row.solarW : row.solar_power),
+    homeW: num(row.homeW != null ? row.homeW : row.home_load),
+    gridW: num(row.gridW != null ? row.gridW : row.grid_power),
+    batteryW: num(row.batteryW != null ? row.batteryW : row.battery_power),
+    batteryStatus: row.batteryStatus || row.status || null,
+    pv1W: num(row.pv1W), pv2W: num(row.pv2W), pv3W: num(row.pv3W), pv4W: num(row.pv4W),
+    totalKwh: num(row.totalKwh), savedEur: num(row.savedEur)
+  };
+}
+function liveWeather(text) {
+  let row; try { row = JSON.parse(text); } catch (e) { return null; }
+  const current = row.current || {};
+  const daily = row.daily || {};
+  if (current.temperature_2m == null) return null;
+  return {
+    temp: current.temperature_2m,
+    code: current.weather_code || 0,
+    wind: current.wind_speed_10m || 0,
+    high: (daily.temperature_2m_max || [])[0] != null ? daily.temperature_2m_max[0] : current.temperature_2m,
+    low: (daily.temperature_2m_min || [])[0] != null ? daily.temperature_2m_min[0] : current.temperature_2m,
+    rainChance: (daily.precipitation_probability_max || [])[0]
+  };
+}
+function expandIcs(raw) {
+  const text = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = [];
+  text.split("\n").forEach(function (line) {
+    if ((line.charAt(0) === " " || line.charAt(0) === "\t") && lines.length) lines[lines.length - 1] += line.slice(1);
+    else lines.push(line);
+  });
+  const from = new Date();
+  const to = new Date(from.getTime() + 16 * 86400000);
+  const fromYmd = new Intl.DateTimeFormat("en-CA", { timeZone: state.tz || "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(from);
+  const toYmd = to.toISOString().slice(0, 10);
+  const events = [];
+  let current = null;
+  function prop(line) {
+    const idx = line.indexOf(":");
+    if (idx <= 0) return null;
+    const head = line.slice(0, idx);
+    const semi = head.indexOf(";");
+    return { name: (semi < 0 ? head : head.slice(0, semi)).toUpperCase(), value: line.slice(idx + 1), params: semi < 0 ? "" : head.slice(semi + 1).toUpperCase() };
+  }
+  function iso(value, params) {
+    const v = value.trim();
+    if (/^\d{8}$/.test(v) || params.indexOf("VALUE=DATE") >= 0) return { allDay: true, start: v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6, 8) };
+    const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z?)/);
+    if (!m) return null;
+    return { allDay: false, start: m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + (m[6] || "00") + (m[7] || "") };
+  }
+  function flush() {
+    if (!current || !current.DTSTART) return;
+    const stamp = iso(current.DTSTART.value, current.DTSTART.params || "");
+    const title = (current.SUMMARY && current.SUMMARY.value || "").replace(/\\n/gi, " ").replace(/\\,/g, ",").trim();
+    if (!stamp || !title) return;
+    const start = { y: Number(stamp.start.slice(0, 4)), m: Number(stamp.start.slice(5, 7)), d: Number(stamp.start.slice(8, 10)) };
+    const rule = current.RRULE ? current.RRULE.value.toUpperCase() : "";
+    const freq = (rule.match(/FREQ=([A-Z]+)/) || [])[1] || "";
+    const interval = Number((rule.match(/INTERVAL=(\d+)/) || [])[1] || 1);
+    const until = ((rule.match(/UNTIL=(\d{8})/) || [])[1] || "");
+    const cursor = new Date(Date.UTC(start.y, start.m - 1, start.d));
+    const end = new Date(toYmd + "T00:00:00Z");
+    let guard = 0;
+    while (cursor <= end && guard < 800) {
+      guard += 1;
+      const ymd = cursor.getUTCFullYear() + "-" + pad(cursor.getUTCMonth() + 1) + "-" + pad(cursor.getUTCDate());
+      const compact = ymd.replace(/-/g, "");
+      if (!until || compact <= until) {
+        if (ymd >= fromYmd && ymd <= toYmd) {
+          events.push({ title: title.slice(0, 120), starts: stamp.allDay ? ymd : ymd + stamp.start.slice(10), allDay: stamp.allDay });
+        }
+      }
+      if (!freq) break;
+      if (freq === "WEEKLY") cursor.setUTCDate(cursor.getUTCDate() + 7 * interval);
+      else if (freq === "MONTHLY") cursor.setUTCMonth(cursor.getUTCMonth() + interval);
+      else if (freq === "YEARLY") cursor.setUTCFullYear(cursor.getUTCFullYear() + interval);
+      else cursor.setUTCDate(cursor.getUTCDate() + interval);
+    }
+  }
+  lines.forEach(function (line) {
+    const upper = line.trim().toUpperCase();
+    if (upper === "BEGIN:VEVENT") current = {};
+    else if (upper === "END:VEVENT") { flush(); current = null; }
+    else if (current) {
+      const parsed = prop(line.trim());
+      if (parsed && !current[parsed.name]) current[parsed.name] = parsed;
+    }
+  });
+  events.sort(function (a, b) { return eventSortMs(a) - eventSortMs(b) || a.title.localeCompare(b.title); });
+  return events.slice(0, 32);
+}
+
+window.__net = function (kind, text) {
+  const data = window.__last || { tz: state.tz, city: state.city, look: { surface: "editorial", layout: "spalte" }, tools: {}, events: [] };
+  if (kind === "solix") {
+    const solix = liveSolix(text);
+    if (!solix) return;
+    data.solix = solix;
+  } else if (kind === "weather") {
+    const weather = liveWeather(text);
+    if (!weather) return;
+    data.weather = weather;
+  } else if (kind === "ics") {
+    const icsEvents = expandIcs(text);
+    const manual = Array.isArray(data.manualEvents) ? data.manualEvents : [];
+    data.events = manual.concat(icsEvents);
+  } else return;
+  window.__stamp = "";
+  apply(data);
+};
+
+let booted = false;
+try {
+  const saved = JSON.parse(localStorage.getItem("monitor") || "null");
+  if (saved) {
+    apply(saved);
+    booted = true;
+  }
+} catch (e) {}
+
+if (!booted) {
+  apply({
+    tz: "Europe/Berlin",
+    city: "Berlin",
+    name: "Herd",
+    look: { surface: "editorial", layout: "spalte", chart: "ring", days: 2, allDay: true, seconds: true },
+    tools: { clock: true, date: true, weather: true, calendar: true, solix: true },
+    events: []
+  });
+}
+
+tick();
+setInterval(tick, 1000);
+
+if (FEED.indexOf("https://smee.io/") === 0) {
+  let wait = 1000;
+  function listen() {
+    const source = new EventSource(FEED);
+    source.onopen = function () { wait = 1000; };
+    source.onmessage = function (ev) {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg && msg.body && (msg.body.tz || msg.body.look)) apply(msg.body);
+      } catch (e) {}
+    };
+    source.onerror = function () {
+      source.close();
+      window.setTimeout(listen, wait);
+      wait = Math.min(wait * 2, 15000);
+    };
+  }
+  listen();
+}
+</script>
+</body>
+</html>

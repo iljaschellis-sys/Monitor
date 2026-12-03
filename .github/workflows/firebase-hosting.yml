@@ -6,7 +6,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build_and_deploy:
@@ -23,6 +23,18 @@ jobs:
 
       - name: Install dependencies and build
         run: npm ci && npm run build
+
+      - name: Publish updated Fire TV APK to Release v.1.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f apk/herd-monitor.apk ]; then
+            if gh release view v.1.0 >/dev/null 2>&1; then
+              gh release upload v.1.0 apk/herd-monitor.apk --clobber
+            else
+              gh release create v.1.0 apk/herd-monitor.apk --title "Herd Monitor APK v1.0" --notes "Automatisch aktualisierte Fire TV APK"
+            fi
+          fi
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0

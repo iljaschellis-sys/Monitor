@@ -1,3 +1,6 @@
+export const APK_RELEASE_URL =
+  "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
+
 export type Tools = {
   clock: boolean;
   date: boolean;

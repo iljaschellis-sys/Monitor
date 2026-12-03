@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { manualToLive, mergeAgenda } from "./agenda";
 import {
   createBoardEvent,
   deleteBoardEvent,
@@ -9,6 +10,7 @@ import {
   saveBoardPatch,
 } from "./board.functions";
 import {
+  APK_RELEASE_URL,
   DEFAULT_PREFS,
   DEFAULT_TOOLS,
   type Board,
@@ -22,12 +24,20 @@ import {
   type WeatherNow,
 } from "./board-types";
 import { zonedParts } from "./format";
+import {
+  normalizeMonitor,
+  normalizeSlots,
+  normalizeSolixChart,
+  normalizeVariation,
+} from "./look";
+import { stockTheme } from "./stock";
 
 export type BoardPatch = Partial<Board> & {
   theme?: "auto" | "light" | "dark";
   look?: Partial<BoardLook>;
   tools?: Partial<Tools>;
   solix?: { jsonUrl?: string };
+  smeeUrl?: string;
 };
 
 export type Herd = {
@@ -115,11 +125,15 @@ function normalizeSnap(raw: unknown, code?: string): BoardSnap | null {
     return null;
   }
   const fallback = makeDefaultSnap(code ?? rawBoard.code);
+  const prefs = normalizePrefs(rawBoard.prefs);
+  if (!prefs.smeeUrl) {
+    prefs.smeeUrl = fallback.board.prefs.smeeUrl;
+  }
   return {
     board: {
       ...fallback.board,
       ...rawBoard,
-      prefs: normalizePrefs(rawBoard.prefs),
+      prefs,
     },
     events: Array.isArray(raw.events) ? raw.events : [],
   };
@@ -241,7 +255,7 @@ async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
   } catch {
     return {
       ok: false,
-      error: "Solix im Browser-Modus nicht direkt abrufbar (CORS oder Offline).",
+      error: "Solix im Browser nicht direkt abrufbar (wird auf dem Fire TV Stick geladen).",
       solarW: null,
       homeW: null,
       gridW: null,
@@ -291,6 +305,68 @@ export async function searchBrowserCities(queryText: string): Promise<CityHit[]>
   }
 }
 
+function buildDirectFeedPayload(
+  snap: BoardSnap,
+  weather: WeatherNow | null,
+  feedEvents: LiveEvent[],
+  solix: SolixNow | null,
+) {
+  const board = snap.board;
+  const prefs = board?.prefs ?? DEFAULT_PREFS;
+  const look: BoardLook = prefs?.look ?? DEFAULT_PREFS.look ?? {};
+  const place = look.photoPlace ?? "off";
+  const photos =
+    place === "off"
+      ? []
+      : look.slideTheme === "eigen"
+        ? look.photoUrl
+          ? [look.photoUrl]
+          : []
+        : stockTheme(look.slideTheme).shots;
+  const manual = manualToLive(snap.events ?? []);
+  const merged = mergeAgenda([manual, feedEvents], board.tz, new Date(), {
+    days: look.days ?? 2,
+    allDay: look.allDay !== false,
+  });
+
+  return {
+    tz: board.tz,
+    name: board.name,
+    city: board.city,
+    lat: board.lat,
+    lon: board.lon,
+    ics: board.icsUrl,
+    solixUrl: prefs?.solix?.jsonUrl ?? "",
+    apkUrl: APK_RELEASE_URL,
+    theme: prefs?.theme ?? "auto",
+    tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
+    look: {
+      ...look,
+      surface: normalizeVariation(look.surface),
+      layout: normalizeMonitor(look.monitor),
+      chart: normalizeSolixChart(look.solixChart),
+      slots: normalizeSlots(look.slots),
+      photos,
+    },
+    weather: weather ?? null,
+    solix: solix ?? null,
+    manualEvents: manual.map((e) => ({
+      id: e.id,
+      title: e.title,
+      starts: e.start,
+      place: e.place ?? "",
+      allDay: e.allDay ?? false,
+    })),
+    events: merged.map((e) => ({
+      id: e.id,
+      title: e.title,
+      starts: e.start,
+      place: e.place ?? "",
+      allDay: e.allDay ?? false,
+    })),
+  };
+}
+
 export function useNight(
   theme: "auto" | "light" | "dark",
   tz: string,
@@ -313,10 +389,14 @@ export function useNight(
   return night;
 }
 
-export function useHerd(code?: string): Herd {
+export function useHerd(
+  code?: string,
+  options?: { listenFeed?: boolean },
+): Herd {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const localOnlyRef = useRef(false);
+  const listenFeed = options?.listenFeed === true;
 
   const boardQuery = useQuery({
     queryKey: ["board", code ?? "default"],
@@ -335,7 +415,7 @@ export function useHerd(code?: string): Herd {
       localOnlyRef.current = true;
       return readLocalSnap(code);
     },
-    refetchInterval: 10_000,
+    refetchInterval: () => (localOnlyRef.current ? false : 10_000),
   });
 
   const snap = normalizeSnap(boardQuery.data, code);
@@ -384,7 +464,8 @@ export function useHerd(code?: string): Herd {
       const feed = board?.icsUrl?.trim()
         ? {
             events: [],
-            error: "iCloud-Kalender benötigt Server-Backend (im Browser wegen CORS gesperrt).",
+            error:
+              "iCloud-Kalender wird direkt auf dem Fire TV Stick geladen (im Browser wegen Apple-CORS blockiert).",
           }
         : null;
       return { weather, feed, solix };
@@ -397,64 +478,217 @@ export function useHerd(code?: string): Herd {
   const feed = liveQuery.data?.feed ?? null;
 
   const pushFeed = useCallback(async (): Promise<boolean> => {
-    if (!board || localOnlyRef.current) return false;
-    try {
-      const res = await pushMonitorFeed({
-        data: {
-          boardId: board.id,
-          weather,
-          feedEvents: feed?.events ?? [],
-          solix: solix
-            ? {
-                ok: solix.ok,
-                solarW: solix.solarW,
-                homeW: solix.homeW,
-                gridW: solix.gridW,
-                batteryW: solix.batteryW,
-                batteryStatus: solix.batteryStatus ?? null,
-                soc: solix.soc,
-                pv1W: solix.pv1W ?? null,
-                pv2W: solix.pv2W ?? null,
-                pv3W: solix.pv3W ?? null,
-                pv4W: solix.pv4W ?? null,
-                totalKwh: solix.totalKwh,
-                savedEur: solix.savedEur,
-              }
-            : null,
-        },
-      });
-      if (!res || res instanceof Response || !isRecord(res) || typeof res.ok !== "boolean") {
-        return false;
+    const freshSnap =
+      normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
+      snap;
+    if (!freshSnap?.board) return false;
+    const currentBoard = freshSnap.board;
+
+    if (!localOnlyRef.current) {
+      try {
+        const res = await pushMonitorFeed({
+          data: {
+            boardId: currentBoard.id,
+            weather,
+            feedEvents: feed?.events ?? [],
+            solix: solix
+              ? {
+                  ok: solix.ok,
+                  solarW: solix.solarW,
+                  homeW: solix.homeW,
+                  gridW: solix.gridW,
+                  batteryW: solix.batteryW,
+                  batteryStatus: solix.batteryStatus ?? null,
+                  soc: solix.soc,
+                  pv1W: solix.pv1W ?? null,
+                  pv2W: solix.pv2W ?? null,
+                  pv3W: solix.pv3W ?? null,
+                  pv4W: solix.pv4W ?? null,
+                  totalKwh: solix.totalKwh,
+                  savedEur: solix.savedEur,
+                }
+              : null,
+          },
+        });
+        if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") {
+          return res.ok;
+        }
+        localOnlyRef.current = true;
+      } catch {
+        localOnlyRef.current = true;
       }
-      return res.ok;
+    }
+
+    const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
+    if (!smeeUrl.startsWith("https://smee.io/")) {
+      return false;
+    }
+    try {
+      const payload = buildDirectFeedPayload(
+        freshSnap,
+        weather,
+        feed?.events ?? [],
+        solix,
+      );
+      const posted = await fetch(smeeUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(6000),
+      });
+      return posted.ok;
     } catch {
       return false;
     }
-  }, [board, weather, feed?.events, solix]);
+  }, [queryClient, code, snap, weather, feed?.events, solix]);
 
   const lastPushedRef = useRef("");
   useEffect(() => {
-    if (!board || localOnlyRef.current) return;
+    if (listenFeed || !board) return;
     const stamp = JSON.stringify({
-      board: board?.prefs ?? DEFAULT_PREFS,
+      name: board.name,
       city: board.city,
+      lat: board.lat,
+      lon: board.lon,
+      tz: board.tz,
       icsUrl: board.icsUrl,
+      prefs: board.prefs ?? DEFAULT_PREFS,
       events: (snap?.events ?? []).map((e) => `${e.id}:${e.startsAt}:${e.title}`),
       weatherTemp: weather?.temp,
+      weatherCode: weather?.code,
       feedLen: feed?.events.length ?? 0,
       soc: solix?.soc,
+      solarW: solix?.solarW,
     });
     if (stamp === lastPushedRef.current) return;
     lastPushedRef.current = stamp;
-    void pushFeed();
-  }, [board, snap?.events, weather?.temp, feed?.events.length, solix?.soc, pushFeed]);
+    const timer = window.setTimeout(() => {
+      void pushFeed();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [
+    listenFeed,
+    board,
+    snap?.events,
+    weather?.temp,
+    weather?.code,
+    feed?.events.length,
+    solix?.soc,
+    solix?.solarW,
+    pushFeed,
+  ]);
+
+  // Listen to live Smee updates on locked TV browser route (/tv/$code)
+  const smeeListenUrl = prefs?.smeeUrl ?? "";
+  useEffect(() => {
+    if (!listenFeed || !smeeListenUrl.startsWith("https://smee.io/")) return;
+    let source: EventSource | null = null;
+    let wait = 1000;
+    let timer: number | undefined;
+    let closed = false;
+
+    const connect = () => {
+      if (closed) return;
+      source = new EventSource(smeeListenUrl);
+      source.onopen = () => {
+        wait = 1000;
+      };
+      source.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data) as { body?: Record<string, unknown> };
+          const body = msg?.body;
+          if (!body || !isRecord(body)) return;
+          const prev =
+            normalizeSnap(
+              queryClient.getQueryData(["board", code ?? "default"]),
+              code,
+            ) ?? readLocalSnap(code);
+          const rawLook = isRecord(body.look) ? body.look : {};
+          const incomingLook = rawLook as Partial<BoardLook>;
+          const incomingTools = isRecord(body.tools) ? (body.tools as Partial<Tools>) : {};
+          const incomingManual = Array.isArray(body.manualEvents)
+            ? body.manualEvents.map((item, idx) => {
+                const rec = isRecord(item) ? item : {};
+                return {
+                  id: typeof rec.id === "string" ? rec.id : `remote-${idx}`,
+                  boardId: prev.board.id,
+                  title: typeof rec.title === "string" ? rec.title : "Termin",
+                  startsAt: typeof rec.starts === "string" ? rec.starts : "",
+                  endsAt: null,
+                  place: typeof rec.place === "string" ? rec.place : "",
+                  createdAt: prev.board.createdAt,
+                };
+              })
+            : prev.events;
+
+          const nextSnap: BoardSnap = {
+            board: {
+              ...prev.board,
+              name: typeof body.name === "string" ? body.name : prev.board.name,
+              city: typeof body.city === "string" ? body.city : prev.board.city,
+              lat: typeof body.lat === "number" ? body.lat : prev.board.lat,
+              lon: typeof body.lon === "number" ? body.lon : prev.board.lon,
+              tz: typeof body.tz === "string" ? body.tz : prev.board.tz,
+              icsUrl: typeof body.ics === "string" ? body.ics : prev.board.icsUrl,
+              prefs: normalizePrefs({
+                ...prev.board.prefs,
+                theme:
+                  body.theme === "light" || body.theme === "dark" || body.theme === "auto"
+                    ? body.theme
+                    : prev.board.prefs?.theme,
+                tools: { ...prev.board.prefs?.tools, ...incomingTools },
+                look: {
+                  ...prev.board.prefs?.look,
+                  ...incomingLook,
+                  monitor:
+                    typeof rawLook.layout === "string"
+                      ? normalizeMonitor(rawLook.layout)
+                      : normalizeMonitor(incomingLook.monitor ?? prev.board.prefs?.look?.monitor),
+                  solixChart:
+                    typeof rawLook.chart === "string"
+                      ? normalizeSolixChart(rawLook.chart)
+                      : normalizeSolixChart(
+                          incomingLook.solixChart ?? prev.board.prefs?.look?.solixChart,
+                        ),
+                },
+                solix:
+                  typeof body.solixUrl === "string"
+                    ? { jsonUrl: body.solixUrl }
+                    : prev.board.prefs?.solix,
+              }),
+            },
+            events: incomingManual,
+          };
+          writeLocalSnap(nextSnap);
+          queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        } catch {
+          // ignore malformed SSE messages
+        }
+      };
+      source.onerror = () => {
+        source?.close();
+        timer = window.setTimeout(connect, wait);
+        wait = Math.min(wait * 2, 15_000);
+      };
+    };
+    connect();
+
+    return () => {
+      closed = true;
+      source?.close();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [listenFeed, smeeListenUrl, queryClient, code]);
 
   const saveBoard = useCallback(
     async (patch: BoardPatch) => {
       if (!board) return;
       setError(null);
       const applyLocalPatch = (): BoardSnap => {
-        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const current =
+          normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
+          normalizeSnap(snap, code) ??
+          readLocalSnap(code);
         const curBoard = current.board;
         const curPrefs = curBoard?.prefs ?? DEFAULT_PREFS;
         const nextSnap: BoardSnap = {
@@ -469,6 +703,7 @@ export function useHerd(code?: string): Herd {
             icsUrl: patch.icsUrl !== undefined ? patch.icsUrl : curBoard.icsUrl,
             prefs: normalizePrefs({
               ...curPrefs,
+              ...(patch.smeeUrl ? { smeeUrl: patch.smeeUrl } : {}),
               ...(patch.theme ? { theme: patch.theme } : {}),
               ...(patch.tools ? { tools: { ...curPrefs.tools, ...patch.tools } } : {}),
               ...(patch.look ? { look: { ...curPrefs.look, ...patch.look } } : {}),
@@ -531,7 +766,10 @@ export function useHerd(code?: string): Herd {
       if (!board) return;
       setError(null);
       const saveEventLocally = () => {
-        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const current =
+          normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
+          normalizeSnap(snap, code) ??
+          readLocalSnap(code);
         const nextSnap: BoardSnap = {
           ...current,
           events: [
@@ -583,7 +821,10 @@ export function useHerd(code?: string): Herd {
       if (!board) return;
       setError(null);
       const removeEventLocally = () => {
-        const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
+        const current =
+          normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
+          normalizeSnap(snap, code) ??
+          readLocalSnap(code);
         const nextSnap: BoardSnap = {
           ...current,
           events: current.events.filter((e) => e.id !== eventId),
