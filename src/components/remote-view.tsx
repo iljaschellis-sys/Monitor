@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
 import { fetchCities } from "@/lib/board.functions";
-import { APK_RELEASE_URL, DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
+import { APK_RELEASE_URL, DEFAULT_PREFS, DEFAULT_SOLIX_URL, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { manualToLive } from "@/lib/agenda";
 import { eventSortKey } from "@/lib/format";
 import { HERD_APK_BASE64 } from "@/lib/herd-apk";
 import { normalizeIcsUrl } from "@/lib/ics";
 import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
+import { normalizeSolixUrl } from "@/lib/solix";
 import { STOCK_THEMES } from "@/lib/stock";
 import { searchBrowserCities, type Herd } from "@/lib/use-herd";
 
@@ -650,16 +651,49 @@ function MorePane({ herd }: { herd: Herd }) {
       </section>
       <section className="card p-4">
         <p className="kicker">Solix</p>
-        <input className="field mt-3" value={solixUrl} placeholder="https://solix-live.onrender.com/" onChange={(event) => setSolixUrl(event.target.value)} />
-        <button type="button" className="btn mt-3" onClick={() => void herd.saveBoard({ solix: { jsonUrl: solixUrl.trim() } })}>
-          Solix speichern
-        </button>
+        <input
+          className="field mt-3"
+          value={solixUrl}
+          placeholder={DEFAULT_SOLIX_URL}
+          onChange={(event) => setSolixUrl(event.target.value)}
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const clean = normalizeSolixUrl(solixUrl);
+              setSolixUrl(clean);
+              void herd.saveBoard({ solix: { jsonUrl: clean } }).then(() => herd.refreshLive());
+            }}
+          >
+            Solix speichern
+          </button>
+          {!solixUrl.trim() ? (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setSolixUrl(DEFAULT_SOLIX_URL);
+                void herd
+                  .saveBoard({ solix: { jsonUrl: DEFAULT_SOLIX_URL } })
+                  .then(() => herd.refreshLive());
+              }}
+            >
+              Standard-Solix nutzen
+            </button>
+          ) : null}
+        </div>
         {herd.solix?.error ? (
           <p className={cn("mt-2 text-sm", herd.solix.error.includes("Fire TV Stick") ? "text-muted" : "text-alert")}>
             {herd.solix.error}
           </p>
         ) : null}
-        {herd.solix?.ok ? <p className="mt-2 text-sm text-muted">Akku {herd.solix.soc == null ? "ohne Prozent" : `${Math.round(herd.solix.soc)} %`}.</p> : null}
+        {herd.solix?.ok ? (
+          <p className="mt-2 text-sm text-muted">
+            Akku {herd.solix.soc == null ? "ohne Prozent" : `${Math.round(herd.solix.soc)} %`} · Solar {herd.solix.solarW == null ? "–" : `${Math.round(herd.solix.solarW)} W`} · Haus {herd.solix.homeW == null ? "–" : `${Math.round(herd.solix.homeW)} W`}.
+          </p>
+        ) : null}
       </section>
     </div>
   );

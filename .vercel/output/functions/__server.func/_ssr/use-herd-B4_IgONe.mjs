@@ -1,9 +1,9 @@
 import { o as __toESM } from "../_runtime.mjs";
 import { t as createServerFn } from "./ssr.mjs";
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
-import { a as eventSortKey, c as manualToLive, d as weatherLabel, f as zonedParts, i as addDaysYmd, l as mergeAgenda, n as DEFAULT_PREFS, o as eventYmd, r as DEFAULT_TOOLS, s as isUpcoming, t as APK_RELEASE_URL, u as pad2 } from "./agenda-_pj72pI6.mjs";
+import { a as addDaysYmd, c as isUpcoming, d as normalizeSolixUrl, f as pad2, h as zonedParts, i as DEFAULT_TOOLS, l as manualToLive, m as weatherLabel, n as DEFAULT_PREFS, o as eventSortKey, p as parseSolixPayload, r as DEFAULT_SOLIX_URL, s as eventYmd, t as APK_RELEASE_URL, u as mergeAgenda } from "./solix-Dl8u1eCt.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
-import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-C9RuNdgy.mjs";
+import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-Dw76p0Cx.mjs";
 import { c as normalizeSolixChart, l as normalizeVariation, o as normalizeMonitor, s as normalizeSlots } from "./look-BA4VzqI4.mjs";
 import { n as stockTheme } from "./stock-CJui9mDw.mjs";
 import { a as require_react, i as require_jsx_runtime, r as useQueryClient, t as useQuery } from "../_libs/react+tanstack__react-query.mjs";
@@ -11,7 +11,7 @@ import { C as ArrowUpFromLine, S as BatteryMedium, _ as CloudFog, a as SunMedium
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-B817N-zg.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-B4_IgONe.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
@@ -898,6 +898,7 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 	const chart = normalizeSolixChart(look?.solixChart);
 	const sizeOf = (id) => `slot-${slots[id].size}`;
 	const isDarkOverride = prefs?.theme === "dark" || Boolean(photo);
+	const solixEmptyText = prefs?.solix?.jsonUrl?.trim() ? "Solix wird geladen..." : "Keine Solix-Adresse hinterlegt";
 	const stageClass = cn("ed-stage", locked ? "fixed inset-0 z-10 overflow-hidden" : embedded ? "ed-stage-embedded h-full w-full overflow-hidden" : "relative min-h-dvh w-full overflow-y-auto lg:h-dvh lg:overflow-hidden", isDarkOverride && "ed-dark", Boolean(photo) && "ed-has-photo");
 	const stageStyle = photo ? { backgroundImage: `linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("${photo}")` } : void 0;
 	if (stageLayout === "spalte") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -983,7 +984,7 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 							children: "Energie · Solix"
 						}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "ed-loading-state",
-							children: herd.solix?.error ?? "Solix wird geladen..."
+							children: herd.solix?.error ?? solixEmptyText
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "ed-solix-card",
 							children: chart === "fluss" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixFlow, { now: herd.solix }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixViz, {
@@ -1044,7 +1045,7 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SunMedium, { className: "size-3" }), "Solix"]
 					}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "ed-loading-state",
-						children: herd.solix?.error ?? "Solix wird geladen..."
+						children: herd.solix?.error ?? solixEmptyText
 					}) : chart === "fluss" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixFlow, { now: herd.solix }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixViz, {
 						now: herd.solix,
 						chart
@@ -1666,6 +1667,7 @@ function makeDefaultSnap(code) {
 				...DEFAULT_PREFS,
 				tools: { ...DEFAULT_TOOLS },
 				look: { ...DEFAULT_PREFS.look },
+				solix: { jsonUrl: DEFAULT_SOLIX_URL },
 				smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`
 			},
 			createdAt: now
@@ -1683,6 +1685,8 @@ function makeDefaultSnap(code) {
 }
 function normalizePrefs(raw) {
 	const prefs = isRecord(raw) ? raw : {};
+	const rawSolix = isRecord(prefs?.solix) ? prefs.solix : null;
+	const solixUrl = rawSolix && typeof rawSolix.jsonUrl === "string" ? normalizeSolixUrl(rawSolix.jsonUrl) : DEFAULT_SOLIX_URL;
 	return {
 		...DEFAULT_PREFS,
 		...prefs,
@@ -1693,7 +1697,8 @@ function normalizePrefs(raw) {
 		look: {
 			...DEFAULT_PREFS.look,
 			...isRecord(prefs?.look) ? prefs.look : {}
-		}
+		},
+		solix: { jsonUrl: solixUrl }
 	};
 }
 function normalizeSnap(raw, code) {
@@ -1750,7 +1755,7 @@ async function fetchBrowserWeather(lat, lon, tz) {
 	}
 }
 async function fetchBrowserSolix(rawUrl) {
-	const trimmed = rawUrl.trim();
+	const trimmed = normalizeSolixUrl(rawUrl);
 	if (!trimmed) return null;
 	try {
 		const parsed = new URL(trimmed);
@@ -1765,7 +1770,7 @@ async function fetchBrowserSolix(rawUrl) {
 			totalKwh: null,
 			savedEur: null
 		};
-		const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(4500) });
+		const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(1e4) });
 		if (!res.ok) return {
 			ok: false,
 			error: `Solix-Endpunkt antwortet mit ${res.status}.`,
@@ -1778,22 +1783,7 @@ async function fetchBrowserSolix(rawUrl) {
 			savedEur: null
 		};
 		const raw = await res.json();
-		const num = (k) => typeof raw[k] === "number" ? raw[k] : null;
-		return {
-			ok: true,
-			solarW: num("solarW") ?? num("solar_power") ?? num("pv_power"),
-			homeW: num("homeW") ?? num("home_load") ?? num("load_power"),
-			gridW: num("gridW") ?? num("grid_power"),
-			batteryW: num("batteryW") ?? num("battery_power"),
-			batteryStatus: typeof raw.batteryStatus === "string" ? raw.batteryStatus : null,
-			soc: num("soc") ?? num("battery_soc"),
-			pv1W: num("pv1W"),
-			pv2W: num("pv2W"),
-			pv3W: num("pv3W"),
-			pv4W: num("pv4W"),
-			totalKwh: num("totalKwh"),
-			savedEur: num("savedEur")
-		};
+		return parseSolixPayload(raw);
 	} catch {
 		return {
 			ok: false,
@@ -1871,7 +1861,7 @@ function buildDirectFeedPayload(snap, weather, feedEvents, solix) {
 		lat: board.lat,
 		lon: board.lon,
 		ics: normalizeIcsUrl(board.icsUrl ?? ""),
-		solixUrl: prefs?.solix?.jsonUrl ?? "",
+		solixUrl: normalizeSolixUrl(prefs?.solix?.jsonUrl ?? ""),
 		apkUrl: APK_RELEASE_URL,
 		theme: prefs?.theme ?? "auto",
 		tools: {
@@ -1947,6 +1937,7 @@ function useHerd(code, options) {
 	}).data, code);
 	const board = snap?.board;
 	const prefs = board?.prefs ?? DEFAULT_PREFS;
+	const normalizedSolixUrl = normalizeSolixUrl(prefs?.solix?.jsonUrl ?? "");
 	const liveQuery = useQuery({
 		queryKey: [
 			"live",
@@ -1955,7 +1946,7 @@ function useHerd(code, options) {
 			board?.lon ?? null,
 			board?.tz ?? "Europe/Berlin",
 			board?.icsUrl ?? "",
-			prefs?.solix?.jsonUrl ?? ""
+			normalizedSolixUrl
 		],
 		enabled: Boolean(board),
 		queryFn: async () => {
@@ -1968,19 +1959,19 @@ function useHerd(code, options) {
 					lon,
 					tz,
 					icsUrl: board?.icsUrl ?? "",
-					solixUrl: prefs?.solix?.jsonUrl ?? ""
+					solixUrl: normalizedSolixUrl
 				} });
 				if (!(res instanceof Response) && isRecord(res) && ("weather" in res || "feed" in res || "solix" in res)) return res;
 			} catch {}
 			const weather = await fetchBrowserWeather(lat, lon, tz);
-			const solix = prefs?.solix?.jsonUrl ? await fetchBrowserSolix(prefs.solix.jsonUrl) : null;
+			const solix = normalizedSolixUrl ? await fetchBrowserSolix(normalizedSolixUrl) : null;
 			return {
 				weather,
 				feed: board?.icsUrl?.trim() ? await fetchBrowserIcs(board.icsUrl, tz) : null,
 				solix
 			};
 		},
-		refetchInterval: prefs?.solix?.jsonUrl ? 5e3 : 12e4
+		refetchInterval: normalizedSolixUrl ? 5e3 : 12e4
 	});
 	const weather = liveQuery.data?.weather ?? null;
 	const solix = liveQuery.data?.solix ?? null;
@@ -2114,7 +2105,7 @@ function useHerd(code, options) {
 									monitor: typeof rawLook.layout === "string" ? normalizeMonitor(rawLook.layout) : normalizeMonitor(incomingLook.monitor ?? prev.board.prefs?.look?.monitor),
 									solixChart: typeof rawLook.chart === "string" ? normalizeSolixChart(rawLook.chart) : normalizeSolixChart(incomingLook.solixChart ?? prev.board.prefs?.look?.solixChart)
 								},
-								solix: typeof body.solixUrl === "string" ? { jsonUrl: body.solixUrl } : prev.board.prefs?.solix
+								solix: typeof body.solixUrl === "string" ? { jsonUrl: normalizeSolixUrl(body.solixUrl) } : prev.board.prefs?.solix
 							})
 						},
 						events: incomingManual
@@ -2166,6 +2157,10 @@ function useHerd(code, options) {
 	const saveBoard = (0, import_react.useCallback)(async (patch) => {
 		if (!board) return;
 		setError(null);
+		const normalizedSolixPatch = patch.solix && typeof patch.solix.jsonUrl === "string" ? {
+			...patch.solix,
+			jsonUrl: normalizeSolixUrl(patch.solix.jsonUrl)
+		} : patch.solix;
 		const applyLocalPatch = () => {
 			const current = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? normalizeSnap(snap, code) ?? readLocalSnap(code);
 			const curBoard = current.board;
@@ -2192,9 +2187,9 @@ function useHerd(code, options) {
 							...curPrefs.look,
 							...patch.look
 						} } : {},
-						...patch.solix ? { solix: {
+						...normalizedSolixPatch ? { solix: {
 							...curPrefs.solix,
-							...patch.solix
+							...normalizedSolixPatch
 						} } : {}
 					})
 				}
@@ -2220,7 +2215,7 @@ function useHerd(code, options) {
 				theme: patch.theme,
 				tools: patch.tools,
 				look: patch.look,
-				solix: patch.solix
+				solix: normalizedSolixPatch
 			} });
 			const updated = res instanceof Response ? null : normalizeSnap(res, code);
 			if (updated) {

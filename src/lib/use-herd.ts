@@ -12,6 +12,7 @@ import {
 import {
   APK_RELEASE_URL,
   DEFAULT_PREFS,
+  DEFAULT_SOLIX_URL,
   DEFAULT_TOOLS,
   type Board,
   type BoardLook,
@@ -31,6 +32,7 @@ import {
   normalizeSolixChart,
   normalizeVariation,
 } from "./look";
+import { normalizeSolixUrl, parseSolixPayload } from "./solix";
 import { stockTheme } from "./stock";
 
 export type BoardPatch = Partial<Board> & {
@@ -90,6 +92,7 @@ function makeDefaultSnap(code?: string): BoardSnap {
         ...DEFAULT_PREFS,
         tools: { ...DEFAULT_TOOLS },
         look: { ...DEFAULT_PREFS.look },
+        solix: { jsonUrl: DEFAULT_SOLIX_URL },
         smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`,
       },
       createdAt: now,
@@ -110,6 +113,11 @@ function makeDefaultSnap(code?: string): BoardSnap {
 
 function normalizePrefs(raw: unknown): BoardPrefs {
   const prefs = isRecord(raw) ? (raw as BoardPrefs) : {};
+  const rawSolix = isRecord(prefs?.solix) ? prefs.solix : null;
+  const solixUrl =
+    rawSolix && typeof rawSolix.jsonUrl === "string"
+      ? normalizeSolixUrl(rawSolix.jsonUrl)
+      : DEFAULT_SOLIX_URL;
   return {
     ...DEFAULT_PREFS,
     ...prefs,
@@ -120,6 +128,9 @@ function normalizePrefs(raw: unknown): BoardPrefs {
     look: {
       ...DEFAULT_PREFS.look,
       ...(isRecord(prefs?.look) ? prefs.look : {}),
+    },
+    solix: {
+      jsonUrl: solixUrl,
     },
   };
 }
@@ -214,7 +225,7 @@ async function fetchBrowserWeather(
 }
 
 async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
-  const trimmed = rawUrl.trim();
+  const trimmed = normalizeSolixUrl(rawUrl);
   if (!trimmed) return null;
   try {
     const parsed = new URL(trimmed);
@@ -231,7 +242,7 @@ async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
         savedEur: null,
       };
     }
-    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(4500) });
+    const res = await fetch(parsed.toString(), { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       return {
         ok: false,
@@ -245,23 +256,8 @@ async function fetchBrowserSolix(rawUrl: string): Promise<SolixNow | null> {
         savedEur: null,
       };
     }
-    const raw = (await res.json()) as Record<string, unknown>;
-    const num = (k: string) => (typeof raw[k] === "number" ? (raw[k] as number) : null);
-    return {
-      ok: true,
-      solarW: num("solarW") ?? num("solar_power") ?? num("pv_power"),
-      homeW: num("homeW") ?? num("home_load") ?? num("load_power"),
-      gridW: num("gridW") ?? num("grid_power"),
-      batteryW: num("batteryW") ?? num("battery_power"),
-      batteryStatus: typeof raw.batteryStatus === "string" ? raw.batteryStatus : null,
-      soc: num("soc") ?? num("battery_soc"),
-      pv1W: num("pv1W"),
-      pv2W: num("pv2W"),
-      pv3W: num("pv3W"),
-      pv4W: num("pv4W"),
-      totalKwh: num("totalKwh"),
-      savedEur: num("savedEur"),
-    };
+    const raw: unknown = await res.json();
+    return parseSolixPayload(raw);
   } catch {
     return {
       ok: false,
@@ -379,7 +375,7 @@ function buildDirectFeedPayload(
     lat: board.lat,
     lon: board.lon,
     ics: normalizeIcsUrl(board.icsUrl ?? ""),
-    solixUrl: prefs?.solix?.jsonUrl ?? "",
+    solixUrl: normalizeSolixUrl(prefs?.solix?.jsonUrl ?? ""),
     apkUrl: APK_RELEASE_URL,
     theme: prefs?.theme ?? "auto",
     tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
@@ -493,6 +489,8 @@ export function useHerd(
   const board = snap?.board;
   const prefs = board?.prefs ?? DEFAULT_PREFS;
 
+  const normalizedSolixUrl = normalizeSolixUrl(prefs?.solix?.jsonUrl ?? "");
+
   const liveQuery = useQuery({
     queryKey: [
       "live",
@@ -501,7 +499,7 @@ export function useHerd(
       board?.lon ?? null,
       board?.tz ?? "Europe/Berlin",
       board?.icsUrl ?? "",
-      prefs?.solix?.jsonUrl ?? "",
+      normalizedSolixUrl,
     ],
     enabled: Boolean(board),
     queryFn: async () => {
@@ -515,7 +513,7 @@ export function useHerd(
             lon,
             tz,
             icsUrl: board?.icsUrl ?? "",
-            solixUrl: prefs?.solix?.jsonUrl ?? "",
+            solixUrl: normalizedSolixUrl,
           },
         });
         if (
@@ -529,15 +527,15 @@ export function useHerd(
         // Fallback to browser Open-Meteo weather when static hosting has no /_serverFn
       }
       const weather = await fetchBrowserWeather(lat, lon, tz);
-      const solix = prefs?.solix?.jsonUrl
-        ? await fetchBrowserSolix(prefs.solix.jsonUrl)
+      const solix = normalizedSolixUrl
+        ? await fetchBrowserSolix(normalizedSolixUrl)
         : null;
       const feed = board?.icsUrl?.trim()
         ? await fetchBrowserIcs(board.icsUrl, tz)
         : null;
       return { weather, feed, solix };
     },
-    refetchInterval: prefs?.solix?.jsonUrl ? 5_000 : 120_000,
+    refetchInterval: normalizedSolixUrl ? 5_000 : 120_000,
   });
 
   const weather = liveQuery.data?.weather ?? null;
@@ -725,7 +723,7 @@ export function useHerd(
                 },
                 solix:
                   typeof body.solixUrl === "string"
-                    ? { jsonUrl: body.solixUrl }
+                    ? { jsonUrl: normalizeSolixUrl(body.solixUrl) }
                     : prev.board.prefs?.solix,
               }),
             },
@@ -783,6 +781,10 @@ export function useHerd(
     async (patch: BoardPatch) => {
       if (!board) return;
       setError(null);
+      const normalizedSolixPatch =
+        patch.solix && typeof patch.solix.jsonUrl === "string"
+          ? { ...patch.solix, jsonUrl: normalizeSolixUrl(patch.solix.jsonUrl) }
+          : patch.solix;
       const applyLocalPatch = (): BoardSnap => {
         const current =
           normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
@@ -809,7 +811,9 @@ export function useHerd(
               ...(patch.theme ? { theme: patch.theme } : {}),
               ...(patch.tools ? { tools: { ...curPrefs.tools, ...patch.tools } } : {}),
               ...(patch.look ? { look: { ...curPrefs.look, ...patch.look } } : {}),
-              ...(patch.solix ? { solix: { ...curPrefs.solix, ...patch.solix } } : {}),
+              ...(normalizedSolixPatch
+                ? { solix: { ...curPrefs.solix, ...normalizedSolixPatch } }
+                : {}),
             }),
           },
         };
@@ -837,7 +841,7 @@ export function useHerd(
             theme: patch.theme,
             tools: patch.tools as Record<string, boolean> | undefined,
             look: patch.look as Record<string, unknown> | undefined,
-            solix: patch.solix,
+            solix: normalizedSolixPatch,
           },
         });
         const updated = res instanceof Response ? null : normalizeSnap(res, code);

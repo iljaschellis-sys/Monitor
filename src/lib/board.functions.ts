@@ -13,6 +13,7 @@ import {
   type Tools,
   type WeatherNow,
 } from "./board-types";
+import { normalizeSolixUrl, parseSolixPayload } from "./solix";
 
 const BLOCK_SIZE_SCHEMA = z.enum(["xs", "s", "m", "l"]);
 const SLOT_SCHEMA = z.object({ size: BLOCK_SIZE_SCHEMA });
@@ -194,7 +195,7 @@ export const saveBoardPatch = createServerFn({ method: "POST" })
     if (data.solix) {
       let jsonUrl = prefs.solix?.jsonUrl;
       if (data.solix.jsonUrl !== undefined) {
-        const trimmed = data.solix.jsonUrl.trim();
+        const trimmed = normalizeSolixUrl(data.solix.jsonUrl);
         jsonUrl = trimmed ? await assertSafePublicUrl(trimmed) : "";
       }
       prefs.solix = { ...prefs.solix, jsonUrl };
@@ -423,10 +424,11 @@ export const fetchLiveStatus = createServerFn({ method: "GET" })
       }
 
       let solix: SolixNow | null = null;
-      if (data.solixUrl.trim()) {
+      const cleanSolixUrl = normalizeSolixUrl(data.solixUrl);
+      if (cleanSolixUrl) {
         try {
-          const fetched = await safeFetchPublicText(data.solixUrl, {
-            timeoutMs: 5000,
+          const fetched = await safeFetchPublicText(cleanSolixUrl, {
+            timeoutMs: 10000,
             maxBytes: 512 * 1024,
           });
           if (!fetched.ok) {
@@ -442,27 +444,7 @@ export const fetchLiveStatus = createServerFn({ method: "GET" })
               savedEur: null,
             };
           } else {
-            const raw = JSON.parse(fetched.text) as Record<string, unknown>;
-            const num = (k: string) =>
-              typeof raw[k] === "number" ? (raw[k] as number) : null;
-            solix = {
-              ok: true,
-              solarW: num("solarW") ?? num("solar_power") ?? num("pv_power"),
-              homeW: num("homeW") ?? num("home_load") ?? num("load_power"),
-              gridW: num("gridW") ?? num("grid_power"),
-              batteryW: num("batteryW") ?? num("battery_power"),
-              batteryStatus:
-                typeof raw.batteryStatus === "string"
-                  ? raw.batteryStatus
-                  : null,
-              soc: num("soc") ?? num("battery_soc"),
-              pv1W: num("pv1W"),
-              pv2W: num("pv2W"),
-              pv3W: num("pv3W"),
-              pv4W: num("pv4W"),
-              totalKwh: num("totalKwh"),
-              savedEur: num("savedEur"),
-            };
+            solix = parseSolixPayload(JSON.parse(fetched.text));
           }
         } catch (err) {
           solix = {

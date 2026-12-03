@@ -29,6 +29,8 @@ export const DEFAULT_TOOLS: Tools = {
   solix: true,
 };
 
+export const DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
+
 export const DEFAULT_PREFS: BoardPrefs = {
   theme: "auto",
   tools: { ...DEFAULT_TOOLS },
@@ -38,6 +40,9 @@ export const DEFAULT_PREFS: BoardPrefs = {
     allDay: true,
     photoPlace: "off",
     solixChart: "ring",
+  },
+  solix: {
+    jsonUrl: DEFAULT_SOLIX_URL,
   },
 };
 

@@ -1,1 +1,0 @@
-import{C as e,S as t,g as n,t as r}from"./index-CT48JWaz.js";import{a as i,n as a}from"./use-herd-DuodpixO.js";var o=e(t()),s=n();function c(){let{code:e}=r.useParams(),t=a(e,{listenFeed:!0}),[n]=(0,o.useState)(()=>new Date().toISOString());return(0,s.jsx)(i,{herd:t,anchor:n,locked:!0})}export{c as component};

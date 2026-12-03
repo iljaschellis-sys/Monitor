@@ -497,7 +497,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-DqbYZGfe.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BAUI6z50.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -519,31 +519,31 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"0773e1bb300f3ad6aef65b94706f28daee4a314682d817902cd5911957da542f": {
 		functionName: "createBoardEvent_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"10554bdb369ce74a489424d1c090132e5c4326ef6a0fbbb7d1f128e80e0d113b": {
 		functionName: "fetchCities_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"4d8ac3d1b5c3704e93d678f7c9dbaa2b528ea33065a4eac797436c00eb71007c": {
 		functionName: "deleteBoardEvent_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"660eb12f4d8037985764795f093edc59a568c5a58a42c0f2f665d8c79c529f75": {
 		functionName: "fetchLiveStatus_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"86a7a31c4c26a40f3ccb59ec42c12c12f099b80aca9c141e3c07e55a7b144c04": {
 		functionName: "getBoardSnapshot_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"b54ffbb5d811038612c5ed905a074e48a557b635687956aabf50daa07c3cc6c0": {
 		functionName: "saveBoardPatch_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	},
 	"cec312343d1b7a556ebc66eeef4e9a77ea7dd924ca1ce43e711c8f60267af3ae": {
 		functionName: "pushMonitorFeed_createServerFn_handler",
-		importer: () => import("./board.functions-CYeeJdI4.mjs")
+		importer: () => import("./board.functions-Df2B9FqW.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -2029,7 +2029,7 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
 	const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-		import("./router-Vxz0JwvL.mjs").then((n) => n.t),
+		import("./router-CYiyBCj5.mjs").then((n) => n.t),
 		import("./start-COmmreO7.mjs"),
 		import("./empty-plugin-adapters-CeyhLWeJ.mjs")
 	]);

@@ -110,6 +110,9 @@ export function MonitorView({
   const chart = normalizeSolixChart(look?.solixChart);
   const sizeOf = (id: BlockId) => `slot-${slots[id].size}`;
   const isDarkOverride = prefs?.theme === "dark" || Boolean(photo);
+  const solixEmptyText = prefs?.solix?.jsonUrl?.trim()
+    ? "Solix wird geladen..."
+    : "Keine Solix-Adresse hinterlegt";
 
   const stageClass = cn(
     "ed-stage",
@@ -212,7 +215,7 @@ export function MonitorView({
                 <div className="ed-meta-label">Energie · Solix</div>
                 {!herd.solix?.ok ? (
                   <div className="ed-loading-state">
-                    {herd.solix?.error ?? "Solix wird geladen..."}
+                    {herd.solix?.error ?? solixEmptyText}
                   </div>
                 ) : (
                   <div className="ed-solix-card">
@@ -280,7 +283,7 @@ export function MonitorView({
             </div>
             {!herd.solix?.ok ? (
               <div className="ed-loading-state">
-                {herd.solix?.error ?? "Solix wird geladen..."}
+                {herd.solix?.error ?? solixEmptyText}
               </div>
             ) : chart === "fluss" ? (
               <SolixFlow now={herd.solix} />

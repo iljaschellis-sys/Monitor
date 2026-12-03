@@ -1,4 +1,4 @@
-// node_modules/.nitro/vite/services/ssr/assets/agenda-_pj72pI6.js
+// node_modules/.nitro/vite/services/ssr/assets/solix-Dl8u1eCt.js
 var APK_RELEASE_URL = "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
 var DEFAULT_TOOLS = {
 	clock: true,
@@ -13,6 +13,7 @@ var DEFAULT_TOOLS = {
 	note: true,
 	solix: true
 };
+var DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
 var DEFAULT_PREFS = {
 	theme: "auto",
 	tools: { ...DEFAULT_TOOLS },
@@ -22,7 +23,8 @@ var DEFAULT_PREFS = {
 		allDay: true,
 		photoPlace: "off",
 		solixChart: "ring"
-	}
+	},
+	solix: { jsonUrl: DEFAULT_SOLIX_URL }
 };
 function pad2(n) {
 	return String(Math.floor(Math.abs(n))).padStart(2, "0");
@@ -149,4 +151,133 @@ function mergeAgenda(groups, timeZone, now = /* @__PURE__ */ new Date(), options
 	const cap = days >= 14 ? 28 : days > 2 ? 20 : 10;
 	return merged.slice(0, cap);
 }
-export { eventSortKey as a, manualToLive as c, weatherLabel as d, zonedParts as f, addDaysYmd as i, mergeAgenda as l, DEFAULT_PREFS as n, eventYmd as o, DEFAULT_TOOLS as r, isUpcoming as s, APK_RELEASE_URL as t, pad2 as u };
+function normalizeSolixUrl(raw) {
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	if (/^https?:\/\//i.test(trimmed)) return trimmed;
+	return `https://${trimmed}`;
+}
+function toFiniteNumber(value) {
+	if (typeof value === "number") return Number.isFinite(value) ? value : null;
+	if (typeof value === "string") {
+		const cleaned = value.trim().replace(/\s*%$/, "");
+		if (!cleaned) return null;
+		const n = Number(cleaned);
+		return Number.isFinite(n) ? n : null;
+	}
+	return null;
+}
+function firstNum(obj, keys) {
+	for (const k of keys) if (k in obj) {
+		const n = toFiniteNumber(obj[k]);
+		if (n !== null) return n;
+	}
+	return null;
+}
+function parseSolixPayload(rawInput) {
+	const root = rawInput && typeof rawInput === "object" && !Array.isArray(rawInput) ? rawInput : {};
+	const nested = root.data && typeof root.data === "object" && !Array.isArray(root.data) ? root.data : root;
+	if (nested.ok === false && typeof nested.error === "string" && nested.error.trim()) return {
+		ok: false,
+		error: nested.error,
+		solarW: null,
+		homeW: null,
+		gridW: null,
+		batteryW: null,
+		soc: null,
+		totalKwh: null,
+		savedEur: null
+	};
+	const solarW = firstNum(nested, [
+		"solarW",
+		"solar_w",
+		"solar_power",
+		"pv_power",
+		"photovoltaic_power",
+		"input_power",
+		"solar"
+	]);
+	const homeW = firstNum(nested, [
+		"homeW",
+		"home_w",
+		"home_load",
+		"load_power",
+		"home_power",
+		"to_home_load",
+		"home"
+	]);
+	const gridW = firstNum(nested, [
+		"gridW",
+		"grid_w",
+		"grid_power",
+		"grid_to_home_power",
+		"grid"
+	]);
+	const batteryW = firstNum(nested, [
+		"batteryW",
+		"battery_w",
+		"battery_power",
+		"charging_power",
+		"battery"
+	]);
+	const soc = firstNum(nested, [
+		"soc",
+		"battery_soc",
+		"batterySoc",
+		"soc_pct"
+	]);
+	const pv1W = firstNum(nested, [
+		"pv1W",
+		"pv1_w",
+		"pv1"
+	]);
+	const pv2W = firstNum(nested, [
+		"pv2W",
+		"pv2_w",
+		"pv2"
+	]);
+	const pv3W = firstNum(nested, [
+		"pv3W",
+		"pv3_w",
+		"pv3"
+	]);
+	const pv4W = firstNum(nested, [
+		"pv4W",
+		"pv4_w",
+		"pv4"
+	]);
+	const totalKwh = firstNum(nested, [
+		"totalKwh",
+		"total_kwh",
+		"yield_kwh"
+	]);
+	const savedEur = firstNum(nested, ["savedEur", "saved_eur"]);
+	const batteryStatus = typeof nested.batteryStatus === "string" ? nested.batteryStatus : typeof nested.status === "string" ? nested.status : null;
+	if (!(solarW !== null || homeW !== null || gridW !== null || batteryW !== null || soc !== null)) return {
+		ok: false,
+		error: "Solix-Antwort enthält noch keine Messwerte.",
+		solarW: null,
+		homeW: null,
+		gridW: null,
+		batteryW: null,
+		soc: null,
+		totalKwh: null,
+		savedEur: null
+	};
+	return {
+		ok: true,
+		solarW,
+		homeW,
+		gridW,
+		batteryW,
+		batteryStatus,
+		soc,
+		pv1W,
+		pv2W,
+		pv3W,
+		pv4W,
+		totalKwh,
+		savedEur
+	};
+}
+export { addDaysYmd as a, isUpcoming as c, normalizeSolixUrl as d, pad2 as f, zonedParts as h, DEFAULT_TOOLS as i, manualToLive as l, weatherLabel as m, DEFAULT_PREFS as n, eventSortKey as o, parseSolixPayload as p, DEFAULT_SOLIX_URL as r, eventYmd as s, APK_RELEASE_URL as t, mergeAgenda as u };

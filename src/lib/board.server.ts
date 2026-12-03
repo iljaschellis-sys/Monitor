@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { query } from "./db";
 import {
+  DEFAULT_SOLIX_URL,
   DEFAULT_TOOLS,
   type Board,
   type BoardEvent,
@@ -147,7 +148,7 @@ export async function ensureDefaultBoard(): Promise<BoardRow> {
     smeeUrl: createDefaultSmeeUrl(),
     tools: {
       ...DEFAULT_TOOLS,
-      solix: false,
+      solix: true,
     },
     look: {
       monitor: "spalte",
@@ -155,6 +156,9 @@ export async function ensureDefaultBoard(): Promise<BoardRow> {
       allDay: true,
       photoPlace: "off",
       solixChart: "ring",
+    },
+    solix: {
+      jsonUrl: DEFAULT_SOLIX_URL,
     },
   };
   await query(

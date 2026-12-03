@@ -1,9 +1,9 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { query } from "./db-CzOb5aNe.mjs";
-import { r as DEFAULT_TOOLS } from "./agenda-_pj72pI6.mjs";
+import { i as DEFAULT_TOOLS, r as DEFAULT_SOLIX_URL } from "./solix-Dl8u1eCt.mjs";
 import { assertSafeSmeeUrl } from "./url-safety.server-vSdBG1fm.mjs";
-import { n as parseIcsEvents } from "./ics-C9RuNdgy.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.server-BY03i7km.js
+import { n as parseIcsEvents } from "./ics-Dw76p0Cx.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/board.server-CvcPS7sV.js
 var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function generateCode() {
 	let out = "";
@@ -99,7 +99,7 @@ async function ensureDefaultBoard() {
 		smeeUrl: createDefaultSmeeUrl(),
 		tools: {
 			...DEFAULT_TOOLS,
-			solix: false
+			solix: true
 		},
 		look: {
 			monitor: "spalte",
@@ -107,7 +107,8 @@ async function ensureDefaultBoard() {
 			allDay: true,
 			photoPlace: "off",
 			solixChart: "ring"
-		}
+		},
+		solix: { jsonUrl: DEFAULT_SOLIX_URL }
 	};
 	await query("INSERT INTO boards (id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)", [
 		id,

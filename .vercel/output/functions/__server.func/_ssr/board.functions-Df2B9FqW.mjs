@@ -1,7 +1,7 @@
 import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
-import { c as manualToLive, l as mergeAgenda, n as DEFAULT_PREFS, r as DEFAULT_TOOLS } from "./agenda-_pj72pI6.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.functions-CYeeJdI4.js
+import { d as normalizeSolixUrl, i as DEFAULT_TOOLS, l as manualToLive, n as DEFAULT_PREFS, p as parseSolixPayload, u as mergeAgenda } from "./solix-Dl8u1eCt.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/board.functions-Df2B9FqW.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -99,7 +99,7 @@ var getBoardSnapshot_createServerFn_handler = createServerRpc({
 }, (opts) => getBoardSnapshot.__executeServer(opts));
 var getBoardSnapshot = createServerFn({ method: "GET" }).validator(object({ code: string().max(32).optional() })).handler(getBoardSnapshot_createServerFn_handler, async ({ data }) => {
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-BY03i7km.mjs");
+	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-CvcPS7sV.mjs");
 	let row;
 	if (data.code) {
 		const res = await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [data.code]);
@@ -137,7 +137,7 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-BY03i7km.mjs");
+	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-CvcPS7sV.mjs");
 	const { assertSafePublicUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
 	if (!row) throw new Error("Board nicht gefunden.");
@@ -164,7 +164,7 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	if (data.solix) {
 		let jsonUrl = prefs.solix?.jsonUrl;
 		if (data.solix.jsonUrl !== void 0) {
-			const trimmed = data.solix.jsonUrl.trim();
+			const trimmed = normalizeSolixUrl(data.solix.jsonUrl);
 			jsonUrl = trimmed ? await assertSafePublicUrl(trimmed) : "";
 		}
 		prefs.solix = {
@@ -283,7 +283,7 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 	icsUrl: string().max(2048),
 	solixUrl: string().max(2048)
 })).handler(fetchLiveStatus_createServerFn_handler, async ({ data }) => {
-	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-BY03i7km.mjs");
+	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-CvcPS7sV.mjs");
 	const { safeFetchPublicText } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const safeTz = isValidTimeZone(data.tz) ? data.tz : "Europe/Berlin";
 	let weather = null;
@@ -324,9 +324,10 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 		};
 	}
 	let solix = null;
-	if (data.solixUrl.trim()) try {
-		const fetched = await safeFetchPublicText(data.solixUrl, {
-			timeoutMs: 5e3,
+	const cleanSolixUrl = normalizeSolixUrl(data.solixUrl);
+	if (cleanSolixUrl) try {
+		const fetched = await safeFetchPublicText(cleanSolixUrl, {
+			timeoutMs: 1e4,
 			maxBytes: 524288
 		});
 		if (!fetched.ok) solix = {
@@ -340,25 +341,7 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 			totalKwh: null,
 			savedEur: null
 		};
-		else {
-			const raw = JSON.parse(fetched.text);
-			const num = (k) => typeof raw[k] === "number" ? raw[k] : null;
-			solix = {
-				ok: true,
-				solarW: num("solarW") ?? num("solar_power") ?? num("pv_power"),
-				homeW: num("homeW") ?? num("home_load") ?? num("load_power"),
-				gridW: num("gridW") ?? num("grid_power"),
-				batteryW: num("batteryW") ?? num("battery_power"),
-				batteryStatus: typeof raw.batteryStatus === "string" ? raw.batteryStatus : null,
-				soc: num("soc") ?? num("battery_soc"),
-				pv1W: num("pv1W"),
-				pv2W: num("pv2W"),
-				pv3W: num("pv3W"),
-				pv4W: num("pv4W"),
-				totalKwh: num("totalKwh"),
-				savedEur: num("savedEur")
-			};
-		}
+		else solix = parseSolixPayload(JSON.parse(fetched.text));
 	} catch (err) {
 		solix = {
 			ok: false,
@@ -424,8 +407,8 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-BY03i7km.mjs");
-	const { buildPermanentApkUrl } = await import("./apk-link.functions-D6JlWyNf.mjs");
+	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-CvcPS7sV.mjs");
+	const { buildPermanentApkUrl } = await import("./apk-link.functions-Srl4QnWh.mjs");
 	const { resolveRequestOrigin } = await import("./apk-origin.server-Bve6vwr3.mjs");
 	const { assertSafeSmeeUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];

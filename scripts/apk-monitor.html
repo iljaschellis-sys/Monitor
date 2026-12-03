@@ -548,6 +548,7 @@ html, body {
 
 <script>
 const FEED = "__FEED__";
+const DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
 const state = {
   tz: "Europe/Berlin",
   city: "Berlin",
@@ -559,7 +560,7 @@ const state = {
   lat: 52.52,
   lon: 13.405,
   ics: "",
-  solixUrl: ""
+  solixUrl: DEFAULT_SOLIX_URL
 };
 let slides = [];
 let prevSlidesKey = "";
@@ -568,6 +569,8 @@ let slideMs = 30000;
 let slideWait = 0;
 let nativeSolix = null;
 let nativeSolixUrl = "";
+let lastNativeSolixAt = 0;
+let solixFetchInFlight = false;
 let nativeWeather = null;
 let nativeWeatherCoords = "";
 let nativeIcsEvents = null;
@@ -765,8 +768,12 @@ function solixBar(label, val, color, peak) {
 }
 
 function renderSolixHtml(s, chart) {
-  if (!s || s.ok === false || (s.solarW == null && s.homeW == null && s.soc == null)) {
-    return '<div class="ed-loading-state">' + esc((s && (s.error || s.status)) || "Solix wird geladen...") + '</div>';
+  const hasAny = s && s.ok !== false && (
+    s.solarW != null || s.homeW != null || s.gridW != null || s.batteryW != null || s.soc != null
+  );
+  if (!hasAny) {
+    const emptyText = state.solixUrl ? "Solix wird geladen..." : "Keine Solix-Adresse hinterlegt";
+    return '<div class="ed-loading-state">' + esc((s && (s.error || s.status)) || emptyText) + '</div>';
   }
   if (chart === "fluss") {
     return '<div class="ed-solix-card">' + solixFlowHtml(s) + '</div>';
@@ -834,6 +841,13 @@ function normalizeIcsUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
   return s.replace(/^webcals?:\/\//i, "https://");
+}
+
+function normalizeSolixUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  return "https://" + s;
 }
 
 function ymdInZone(iso, tzOverride) {
@@ -962,9 +976,10 @@ function apply(rawInput, fromRemote) {
   const data = Object.assign({}, rawInput);
 
   if (fromRemote) {
-    const incomingSolixUrl = typeof data.solixUrl === "string" ? data.solixUrl : state.solixUrl;
+    const incomingSolixUrl = typeof data.solixUrl === "string" ? normalizeSolixUrl(data.solixUrl) : state.solixUrl;
     if (incomingSolixUrl !== nativeSolixUrl) {
       nativeSolix = null;
+      lastNativeSolixAt = 0;
       nativeSolixUrl = incomingSolixUrl || "";
     } else if (nativeSolix && (!data.solix || data.solix.ok === false)) {
       data.solix = nativeSolix;
@@ -1050,7 +1065,7 @@ function apply(rawInput, fromRemote) {
   if (typeof data.lat === "number") state.lat = data.lat;
   if (typeof data.lon === "number") state.lon = data.lon;
   if (typeof data.ics === "string") state.ics = normalizeIcsUrl(data.ics);
-  if (typeof data.solixUrl === "string") state.solixUrl = data.solixUrl;
+  if (typeof data.solixUrl === "string") state.solixUrl = normalizeSolixUrl(data.solixUrl);
   if (window.Monitor && window.Monitor.sources) {
     window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: normalizeIcsUrl(state.ics || ""), solix: state.solixUrl || "" }));
   }
@@ -1096,20 +1111,64 @@ setInterval(function () {
   showPhoto(slides[slideAt]);
 }, 1000);
 
-function num(value) { return typeof value === "number" && isFinite(value) ? value : null; }
+function num(value) {
+  if (typeof value === "number") return isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const cleaned = value.trim().replace(/\s*%$/, "");
+    if (!cleaned) return null;
+    const n = Number(cleaned);
+    return isFinite(n) ? n : null;
+  }
+  return null;
+}
+function firstNum(obj, keys) {
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (k in obj) {
+      const n = num(obj[k]);
+      if (n !== null) return n;
+    }
+  }
+  return null;
+}
 function liveSolix(text) {
-  let row; try { row = JSON.parse(text); } catch (e) { return null; }
-  if (!row || typeof row !== "object") return null;
+  let raw; try { raw = JSON.parse(text); } catch (e) { return null; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const row = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : raw;
+  if (row.ok === false && typeof row.error === "string" && row.error.trim()) {
+    return {
+      ok: false,
+      error: row.error,
+      soc: null, solarW: null, homeW: null, gridW: null, batteryW: null, totalKwh: null, savedEur: null
+    };
+  }
+  const solarW = firstNum(row, ["solarW", "solar_w", "solar_power", "pv_power", "photovoltaic_power", "input_power", "solar"]);
+  const homeW = firstNum(row, ["homeW", "home_w", "home_load", "load_power", "home_power", "to_home_load", "home"]);
+  const gridW = firstNum(row, ["gridW", "grid_w", "grid_power", "grid_to_home_power", "grid"]);
+  const batteryW = firstNum(row, ["batteryW", "battery_w", "battery_power", "charging_power", "battery"]);
+  const soc = firstNum(row, ["soc", "battery_soc", "batterySoc", "soc_pct"]);
+  const hasAnyMetric = solarW !== null || homeW !== null || gridW !== null || batteryW !== null || soc !== null;
+  if (!hasAnyMetric) {
+    return {
+      ok: false,
+      error: "Solix-Antwort enthält noch keine Messwerte.",
+      soc: null, solarW: null, homeW: null, gridW: null, batteryW: null, totalKwh: null, savedEur: null
+    };
+  }
   return {
     ok: true,
-    soc: num(row.soc != null ? row.soc : row.battery_soc),
-    solarW: num(row.solarW != null ? row.solarW : row.solar_power),
-    homeW: num(row.homeW != null ? row.homeW : row.home_load),
-    gridW: num(row.gridW != null ? row.gridW : row.grid_power),
-    batteryW: num(row.batteryW != null ? row.batteryW : row.battery_power),
-    batteryStatus: row.batteryStatus || row.status || null,
-    pv1W: num(row.pv1W), pv2W: num(row.pv2W), pv3W: num(row.pv3W), pv4W: num(row.pv4W),
-    totalKwh: num(row.totalKwh), savedEur: num(row.savedEur)
+    soc: soc,
+    solarW: solarW,
+    homeW: homeW,
+    gridW: gridW,
+    batteryW: batteryW,
+    batteryStatus: typeof row.batteryStatus === "string" ? row.batteryStatus : (typeof row.status === "string" ? row.status : null),
+    pv1W: firstNum(row, ["pv1W", "pv1_w", "pv1"]),
+    pv2W: firstNum(row, ["pv2W", "pv2_w", "pv2"]),
+    pv3W: firstNum(row, ["pv3W", "pv3_w", "pv3"]),
+    pv4W: firstNum(row, ["pv4W", "pv4_w", "pv4"]),
+    totalKwh: firstNum(row, ["totalKwh", "total_kwh", "yield_kwh"]),
+    savedEur: firstNum(row, ["savedEur", "saved_eur"])
   };
 }
 function liveWeather(text) {
@@ -1450,6 +1509,7 @@ window.__net = function (kind, text) {
   if (kind === "solix") {
     const solix = liveSolix(text);
     if (!solix) return;
+    if (solix.ok) lastNativeSolixAt = Date.now();
     nativeSolix = solix;
     nativeSolixUrl = state.solixUrl || "";
     data.solix = solix;
@@ -1470,6 +1530,41 @@ window.__net = function (kind, text) {
   apply(data, false);
 };
 
+function pollSolixFallback() {
+  if (typeof fetch !== "function" || solixFetchInFlight) return;
+  const url = normalizeSolixUrl(state.solixUrl || "");
+  if (url.indexOf("https://") !== 0) return;
+  if (lastNativeSolixAt && Date.now() - lastNativeSolixAt < 6000 && nativeSolix && nativeSolix.ok) return;
+  solixFetchInFlight = true;
+  let timer = 0;
+  let ctrl = null;
+  if (typeof AbortController === "function") {
+    ctrl = new AbortController();
+    timer = window.setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 10000);
+  }
+  fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+    .then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.text();
+    })
+    .then(function (text) {
+      const parsed = liveSolix(text);
+      if (!parsed || url !== normalizeSolixUrl(state.solixUrl || "")) return;
+      nativeSolix = parsed;
+      nativeSolixUrl = url;
+      const base = Object.assign({}, window.__last || { tz: state.tz, city: state.city, look: { surface: "editorial", layout: "spalte" }, tools: {}, events: [] });
+      base.solixUrl = url;
+      base.solix = parsed;
+      window.__stamp = "";
+      apply(base, false);
+    })
+    .catch(function () {})
+    .finally(function () {
+      if (timer) window.clearTimeout(timer);
+      solixFetchInFlight = false;
+    });
+}
+
 let booted = false;
 try {
   const saved = JSON.parse(localStorage.getItem("monitor") || "null");
@@ -1484,6 +1579,7 @@ if (!booted) {
     tz: "Europe/Berlin",
     city: "Berlin",
     name: "Herd",
+    solixUrl: DEFAULT_SOLIX_URL,
     look: { surface: "editorial", layout: "spalte", chart: "ring", days: 2, allDay: true, seconds: true },
     tools: { clock: true, date: true, weather: true, calendar: true, solix: true },
     events: []
@@ -1492,6 +1588,8 @@ if (!booted) {
 
 tick();
 setInterval(tick, 1000);
+pollSolixFallback();
+setInterval(pollSolixFallback, 5000);
 
 if (FEED.indexOf("https://smee.io/") === 0) {
   let wait = 1000;
