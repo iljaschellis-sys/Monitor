@@ -130,9 +130,30 @@ function FireTvLink({
   const [pushState, setPushState] = useState<"idle" | "sending" | "sent" | "err">("idle");
 
   useEffect(() => {
-    if (!boardId || !code) return;
+    if (!boardId || !code || boardId.startsWith("local-")) {
+      setApk(APK_RELEASE_URL);
+      return;
+    }
     void mintApkLink({ data: { boardId, code } })
-      .then((result) => setApk(result.url || APK_RELEASE_URL))
+      .then((result) => {
+        const candidate =
+          result &&
+          !(result instanceof Response) &&
+          typeof result === "object" &&
+          typeof result.url === "string"
+            ? result.url.trim()
+            : "";
+        if (
+          candidate &&
+          candidate.startsWith("https://") &&
+          !candidate.includes("/_serverFn/") &&
+          /\.apk(?:$|[?#])/i.test(candidate)
+        ) {
+          setApk(candidate);
+          return;
+        }
+        setApk(APK_RELEASE_URL);
+      })
       .catch(() => setApk(APK_RELEASE_URL));
   }, [boardId, code]);
 
@@ -524,7 +545,11 @@ function MorePane({ herd }: { herd: Herd }) {
               return;
             }
             void fetchCities({ data: { query: q } })
-              .then((res) => (res.length ? res : searchBrowserCities(q)))
+              .then((res) =>
+                !(res instanceof Response) && Array.isArray(res) && res.length
+                  ? res
+                  : searchBrowserCities(q),
+              )
               .catch(() => searchBrowserCities(q))
               .then(setHits);
           }}

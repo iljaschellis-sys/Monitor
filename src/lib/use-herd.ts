@@ -367,7 +367,11 @@ export function useHerd(code?: string): Herd {
             solixUrl: prefs?.solix?.jsonUrl ?? "",
           },
         });
-        if (isRecord(res) && ("weather" in res || "feed" in res || "solix" in res)) {
+        if (
+          !(res instanceof Response) &&
+          isRecord(res) &&
+          ("weather" in res || "feed" in res || "solix" in res)
+        ) {
           return res;
         }
       } catch {
@@ -419,7 +423,10 @@ export function useHerd(code?: string): Herd {
             : null,
         },
       });
-      return Boolean(res?.ok);
+      if (!res || res instanceof Response || !isRecord(res) || typeof res.ok !== "boolean") {
+        return false;
+      }
+      return res.ok;
     } catch {
       return false;
     }
@@ -495,13 +502,14 @@ export function useHerd(code?: string): Herd {
             solix: patch.solix,
           },
         });
-        const updated = normalizeSnap(res, code);
+        const updated = res instanceof Response ? null : normalizeSnap(res, code);
         if (updated) {
           writeLocalSnap(updated);
           queryClient.setQueryData(["board", code ?? "default"], updated);
           void pushFeed();
           return;
         }
+        localOnlyRef.current = true;
         applyLocalPatch();
       } catch (err) {
         if (localOnlyRef.current) {
@@ -522,7 +530,7 @@ export function useHerd(code?: string): Herd {
     async (title: string, startsAt: string, place: string) => {
       if (!board) return;
       setError(null);
-      if (localOnlyRef.current) {
+      const saveEventLocally = () => {
         const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
         const nextSnap: BoardSnap = {
           ...current,
@@ -541,12 +549,20 @@ export function useHerd(code?: string): Herd {
         };
         writeLocalSnap(nextSnap);
         queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+      };
+      if (localOnlyRef.current) {
+        saveEventLocally();
         return;
       }
       try {
-        await createBoardEvent({
+        const created = await createBoardEvent({
           data: { boardId: board.id, title, startsAt, place },
         });
+        if (created instanceof Response || !isRecord(created) || typeof created.id !== "string") {
+          localOnlyRef.current = true;
+          saveEventLocally();
+          return;
+        }
         await queryClient.invalidateQueries({
           queryKey: ["board", code ?? "default"],
         });
@@ -566,7 +582,7 @@ export function useHerd(code?: string): Herd {
     async (eventId: string) => {
       if (!board) return;
       setError(null);
-      if (localOnlyRef.current) {
+      const removeEventLocally = () => {
         const current = normalizeSnap(snap, code) ?? readLocalSnap(code);
         const nextSnap: BoardSnap = {
           ...current,
@@ -574,10 +590,18 @@ export function useHerd(code?: string): Herd {
         };
         writeLocalSnap(nextSnap);
         queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+      };
+      if (localOnlyRef.current) {
+        removeEventLocally();
         return;
       }
       try {
-        await deleteBoardEvent({ data: { boardId: board.id, eventId } });
+        const deleted = await deleteBoardEvent({ data: { boardId: board.id, eventId } });
+        if (deleted instanceof Response || !isRecord(deleted) || deleted.ok !== true) {
+          localOnlyRef.current = true;
+          removeEventLocally();
+          return;
+        }
         await queryClient.invalidateQueries({
           queryKey: ["board", code ?? "default"],
         });
