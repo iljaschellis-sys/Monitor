@@ -1,1 +1,0 @@
-import{C as e,S as t,g as n,t as r}from"./index-w6_YqKM1.js";import{i,t as a}from"./monitor-view-erdZo1ZA.js";var o=e(t()),s=n();function c(){let{code:e}=r.useParams(),t=i(e),[n]=(0,o.useState)(()=>new Date().toISOString());return(0,s.jsx)(a,{herd:t,anchor:n,locked:!0})}export{c as component};

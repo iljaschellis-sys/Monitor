@@ -71,7 +71,7 @@ function makeDefaultSnap(code?: string): BoardSnap {
       icsUrl: "",
       prefs: {
         ...DEFAULT_PREFS,
-        tools: { ...DEFAULT_TOOLS, solix: false },
+        tools: { ...DEFAULT_TOOLS },
         look: { ...DEFAULT_PREFS.look },
         smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`,
       },
@@ -98,7 +98,6 @@ function normalizePrefs(raw: unknown): BoardPrefs {
     ...prefs,
     tools: {
       ...DEFAULT_TOOLS,
-      solix: false,
       ...(isRecord(prefs?.tools) ? prefs.tools : {}),
     },
     look: {

@@ -2,10 +2,55 @@ import type {
   BlockId,
   BlockSize,
   BoardLook,
+  DesignVariation,
   MonitorLayout,
   Slots,
   SolixChart,
 } from "./board-types";
+
+export const DESIGN_VARIATIONS: {
+  id: DesignVariation;
+  name: string;
+  tagline: string;
+  swatches: [string, string, string];
+  dark: boolean;
+}[] = [
+  {
+    id: "editorial",
+    name: "Editorial",
+    tagline: "Elfenbein, klare Linien & Cormorant-Serife",
+    swatches: ["#fdfcf9", "#f8f7f4", "#b83728"],
+    dark: false,
+  },
+  {
+    id: "firetv",
+    name: "Fire TV Dunkel",
+    tagline: "Dunkler TV-Schiefer & warmes Bernstein",
+    swatches: ["#121418", "#171a1f", "#e7a15a"],
+    dark: true,
+  },
+  {
+    id: "pergament",
+    name: "Küche Warm",
+    tagline: "Warmes Leinen, Fraunces & Terrakotta",
+    swatches: ["#ebe3d6", "#fcf8f2", "#c25128"],
+    dark: false,
+  },
+  {
+    id: "nordic",
+    name: "Nordisch Klar",
+    tagline: "Kühles Schneeweiß, Schiefergrau & Kobalt",
+    swatches: ["#f4f6f8", "#e9eef3", "#1d4ed8"],
+    dark: false,
+  },
+  {
+    id: "botanik",
+    name: "Salbei & Moos",
+    tagline: "Tiefes Tannengrün & sanftes Salbei",
+    swatches: ["#111c17", "#182720", "#84cc96"],
+    dark: true,
+  },
+];
 
 export const BLOCKS: { id: BlockId; name: string }[] = [
   { id: "clock", name: "Uhr" },
@@ -61,9 +106,17 @@ const DEFAULT_SLOTS: Slots = {
   note: { size: "m" },
 };
 
+const VALID_VARIATIONS = new Set<DesignVariation>(DESIGN_VARIATIONS.map((v) => v.id));
 const VALID_LAYOUTS = new Set<MonitorLayout>(MONITOR_LAYOUTS.map((l) => l.id));
 const VALID_CHARTS = new Set<SolixChart>(SOLIX_CHARTS.map((c) => c.id));
 const VALID_SIZES = new Set<BlockSize>(["xs", "s", "m", "l"]);
+
+export function normalizeVariation(value?: string): DesignVariation {
+  if (value && VALID_VARIATIONS.has(value as DesignVariation)) {
+    return value as DesignVariation;
+  }
+  return "editorial";
+}
 
 export function normalizeMonitor(value?: string): MonitorLayout {
   if (value && VALID_LAYOUTS.has(value as MonitorLayout)) {
@@ -93,6 +146,6 @@ export function normalizeSlots(slots?: Partial<Slots>): Slots {
 
 export function shellLook(look: BoardLook | undefined, night: boolean): string {
   const themeClass = night ? "night" : "";
-  const surfaceClass = look?.surface ? `surface-${look.surface}` : "";
-  return [themeClass, surfaceClass].filter(Boolean).join(" ");
+  const variation = normalizeVariation(look?.surface);
+  return [themeClass, `variation-${variation}`].filter(Boolean).join(" ");
 }

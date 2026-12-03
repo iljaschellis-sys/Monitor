@@ -28,7 +28,7 @@ export const DEFAULT_TOOLS: Tools = {
 
 export const DEFAULT_PREFS: BoardPrefs = {
   theme: "auto",
-  tools: { ...DEFAULT_TOOLS, solix: false },
+  tools: { ...DEFAULT_TOOLS },
   look: {
     monitor: "spalte",
     days: 2,
@@ -119,6 +119,13 @@ export type WeatherNow = {
   rainChance?: number;
 };
 
+export type DesignVariation =
+  | "editorial"
+  | "firetv"
+  | "pergament"
+  | "nordic"
+  | "botanik";
+
 export type BoardLook = {
   monitor?: MonitorLayout;
   slots?: Partial<Slots>;
@@ -128,7 +135,7 @@ export type BoardLook = {
   slideTheme?: string;
   slideSeconds?: 10 | 20 | 30 | 60 | 300;
   background?: string;
-  surface?: string;
+  surface?: DesignVariation | string;
   days?: 1 | 2 | 3 | 7 | 14;
   allDay?: boolean;
   hour12?: boolean;

@@ -1,15 +1,14 @@
-import { CalendarDays, Settings2, SlidersHorizontal, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CalendarDays, Settings2, SlidersHorizontal, Trash2, Tv } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
 import { fetchCities } from "@/lib/board.functions";
 import { DEFAULT_PREFS, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { APK_RELEASE_URL, mintApkLink } from "@/lib/apk-link.functions";
-import { BLOCKS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, shellLook } from "@/lib/look";
+import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
 import { STOCK_THEMES } from "@/lib/stock";
 import type { Herd } from "@/lib/use-herd";
-import { useNight } from "@/lib/use-herd";
 
 type Tab = "cal" | "look" | "more";
 
@@ -31,7 +30,7 @@ export function RemoteView({ herd }: { herd: Herd }) {
   const snap = herd.snap;
   const board = snap?.board;
   const prefs = board?.prefs ?? DEFAULT_PREFS;
-  const night = useNight(prefs?.theme ?? "auto", board?.tz ?? "Europe/Berlin");
+  const night = prefs?.theme === "dark";
   const [tab, setTab] = useState<Tab>("cal");
   const [preview, setPreview] = useState(false);
   const [anchor] = useState(() => new Date().toISOString());
@@ -40,9 +39,13 @@ export function RemoteView({ herd }: { herd: Herd }) {
 
   if (preview) {
     return (
-      <div className={cn("relative h-dvh", shellLook(prefs?.look, night))}>
-        <MonitorView herd={herd} embedded quiet anchor={anchor} />
-        <button type="button" className="btn absolute bottom-4 left-1/2 z-30 -translate-x-1/2" onClick={() => setPreview(false)}>
+      <div className={cn("relative min-h-dvh w-full lg:h-dvh lg:overflow-hidden", shellLook(prefs?.look, night))}>
+        <MonitorView herd={herd} anchor={anchor} />
+        <button
+          type="button"
+          className="btn fixed bottom-4 left-1/2 z-30 -translate-x-1/2 shadow-lg"
+          onClick={() => setPreview(false)}
+        >
           Vorschau schließen
         </button>
       </div>
@@ -53,10 +56,10 @@ export function RemoteView({ herd }: { herd: Herd }) {
 
   return (
     <div className={cn("shell flex h-dvh min-h-0 flex-col", shellLook(prefs?.look, night))}>
-      <header className="flex items-end justify-between gap-3 px-4 pt-4 pb-2">
+      <header className="flex items-end justify-between gap-3 border-b border-line px-4 pt-4 pb-3">
         <div className="min-w-0">
           <p className="kicker">{board.city || "Küche"}</p>
-          <h1 className="truncate font-display text-3xl italic leading-none">{title}</h1>
+          <h1 className="truncate font-display text-3xl font-semibold leading-none">{title}</h1>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <button type="button" className="btn btn-ghost min-h-9 px-3 text-sm" onClick={() => setPreview(true)}>
@@ -253,14 +256,55 @@ function LookPane({ herd }: { herd: Herd }) {
   const [anchor] = useState(() => new Date().toISOString());
   const place = look?.photoPlace ?? "off";
 
+  const variationId = normalizeVariation(look?.surface);
+  const variationName =
+    DESIGN_VARIATIONS.find((item) => item.id === variationId)?.name ?? "Editorial";
+  const layoutId = normalizeMonitor(look?.monitor);
+  const layoutName =
+    MONITOR_LAYOUTS.find((item) => item.id === layoutId)?.name ?? "Spalte";
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="preview-frame h-72 overflow-hidden">
-        <p className="preview-label">Monitor</p>
-        <MonitorView herd={herd} embedded quiet anchor={anchor} />
-      </div>
+      <FireTvPreview herd={herd} anchor={anchor} layoutName={layoutName} variationName={variationName} />
       <section className="card p-4">
-        <p className="kicker">Design</p>
+        <p className="kicker">Design-Variation</p>
+        <p className="mt-2 text-sm text-muted">Fünf unterschiedliche Stilrichtungen. Vorschau und Monitor wechseln sofort.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {DESIGN_VARIATIONS.map((item) => {
+            const active = variationId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                className={cn(
+                  "flex items-center gap-3 rounded-[var(--herd-radius)] border px-3 py-2.5 text-left transition-colors",
+                  active
+                    ? "border-accent bg-ink/5"
+                    : "border-line bg-transparent hover:border-ink/30",
+                )}
+                onClick={() => void herd.saveBoard({ look: { surface: item.id } })}
+              >
+                <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+                  {item.swatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="size-4 rounded-full border border-black/15"
+                      style={{ background: hex }}
+                    />
+                  ))}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{item.name}</span>
+                  <span className="block truncate text-xs text-muted">{item.tagline}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className="card p-4">
+        <p className="kicker">Anordnung</p>
         <p className="mt-2 text-sm text-muted">Zwölf Anordnungen. Die Vorschau und der Stick wechseln sofort.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {MONITOR_LAYOUTS.filter((item) => item.id !== "frei").map((item) => (
@@ -436,5 +480,61 @@ function MorePane({ herd }: { herd: Herd }) {
         {herd.solix?.ok ? <p className="mt-2 text-sm text-muted">Akku {herd.solix.soc == null ? "ohne Prozent" : `${Math.round(herd.solix.soc)} %`}.</p> : null}
       </section>
     </div>
+  );
+}
+
+function FireTvPreview({
+  herd,
+  anchor,
+  layoutName,
+  variationName,
+}: {
+  herd: Herd;
+  anchor: string;
+  layoutName: string;
+  variationName: string;
+}) {
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.28);
+
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.clientWidth;
+      if (width > 0) setScale(width / 1280);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section className="tv-bezel" aria-label="Fire TV Vorschau Monitor">
+      <div className="tv-bezel-bar">
+        <span className="inline-flex items-center gap-1.5">
+          <Tv className="size-3.5" />
+          Fire TV · Vorschau Monitor
+        </span>
+        <span>{variationName} · {layoutName}</span>
+      </div>
+      <div ref={screenRef} className="tv-bezel-screen">
+        <div
+          style={{
+            width: 1280,
+            height: 720,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+          }}
+        >
+          <MonitorView herd={herd} embedded anchor={anchor} />
+        </div>
+      </div>
+    </section>
   );
 }
