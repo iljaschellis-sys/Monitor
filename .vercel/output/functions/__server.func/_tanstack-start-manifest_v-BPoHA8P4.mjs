@@ -1,24 +1,24 @@
-// node_modules/.nitro/vite/services/ssr/assets/_tanstack-start-manifest_v-xuajkHF4.js
+// node_modules/.nitro/vite/services/ssr/assets/_tanstack-start-manifest_v-BPoHA8P4.js
 var tsrStartManifest = () => ({ routes: {
 	__root__: {
 		filePath: "/app/applet/src/routes/__root.tsx",
 		children: ["/", "/tv/$code"],
-		preloads: ["/assets/index-C-JejXkq.js"],
+		preloads: ["/assets/index-gup0xrfw.js"],
 		scripts: [{ attrs: {
 			type: "module",
 			async: !0,
-			src: "/assets/index-C-JejXkq.js"
+			src: "/assets/index-gup0xrfw.js"
 		} }]
 	},
 	"/": {
 		filePath: "/app/applet/src/routes/index.tsx",
 		children: void 0,
-		preloads: ["/assets/routes-N3c0J2HL.js", "/assets/use-herd-k3mccafQ.js"]
+		preloads: ["/assets/routes-Ci9iBssY.js", "/assets/use-herd-Djampxk0.js"]
 	},
 	"/tv/$code": {
 		filePath: "/app/applet/src/routes/tv.$code.tsx",
 		children: void 0,
-		preloads: ["/assets/tv._code-BbYoa01F.js", "/assets/use-herd-k3mccafQ.js"]
+		preloads: ["/assets/tv._code-pTa9x9ik.js", "/assets/use-herd-Djampxk0.js"]
 	}
 } });
 export { tsrStartManifest };

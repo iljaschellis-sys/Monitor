@@ -10,7 +10,7 @@ import { C as ArrowUpFromLine, S as BatteryMedium, _ as CloudFog, a as SunMedium
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-BJKXSmJT.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-Bkx4Z2Wb.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
@@ -1641,6 +1641,7 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 	}).nullable().optional()
 })).handler(createSsrRpc("cec312343d1b7a556ebc66eeef4e9a77ea7dd924ca1ce43e711c8f60267af3ae"));
 var LOCAL_SNAP_KEY = "herd.board-snap.v1";
+var CLIENT_SENDER_ID = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 function isRecord(value) {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -1838,6 +1839,7 @@ function buildDirectFeedPayload(snap, weather, feedEvents, solix) {
 		allDay: look.allDay !== false
 	});
 	return {
+		_sender: CLIENT_SENDER_ID,
 		tz: board.tz,
 		name: board.name,
 		city: board.city,
@@ -1876,6 +1878,26 @@ function buildDirectFeedPayload(snap, weather, feedEvents, solix) {
 			allDay: e.allDay ?? false
 		}))
 	};
+}
+function makePushStamp(snap, weather, feedEvents, solix) {
+	const board = snap.board;
+	return JSON.stringify({
+		name: board.name,
+		city: board.city,
+		lat: board.lat,
+		lon: board.lon,
+		tz: board.tz,
+		icsUrl: board.icsUrl,
+		prefs: board.prefs ?? DEFAULT_PREFS,
+		events: (snap.events ?? []).map((e) => `${e.id}:${e.startsAt}:${e.title}:${e.place ?? ""}`),
+		weatherTemp: weather?.temp ?? null,
+		weatherCode: weather?.code ?? null,
+		feedLen: feedEvents.length,
+		soc: solix?.soc ?? null,
+		solarW: solix?.solarW ?? null,
+		homeW: solix?.homeW ?? null,
+		gridW: solix?.gridW ?? null
+	});
 }
 function useHerd(code, options) {
 	const queryClient = useQueryClient();
@@ -1941,29 +1963,40 @@ function useHerd(code, options) {
 	const weather = liveQuery.data?.weather ?? null;
 	const solix = liveQuery.data?.solix ?? null;
 	const feed = liveQuery.data?.feed ?? null;
-	const pushFeed = (0, import_react.useCallback)(async () => {
-		const freshSnap = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? snap;
+	const latestWeatherRef = (0, import_react.useRef)(weather);
+	const latestSolixRef = (0, import_react.useRef)(solix);
+	const latestFeedRef = (0, import_react.useRef)(feed);
+	const lastPushedRef = (0, import_react.useRef)("");
+	latestWeatherRef.current = weather;
+	latestSolixRef.current = solix;
+	latestFeedRef.current = feed;
+	const pushFeed = (0, import_react.useCallback)(async (snapOverride) => {
+		const freshSnap = snapOverride ?? normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code);
 		if (!freshSnap?.board) return false;
 		const currentBoard = freshSnap.board;
+		const curWeather = latestWeatherRef.current;
+		const curFeedEvents = latestFeedRef.current?.events ?? [];
+		const curSolix = latestSolixRef.current;
+		lastPushedRef.current = makePushStamp(freshSnap, curWeather, curFeedEvents, curSolix);
 		if (!localOnlyRef.current) try {
 			const res = await pushMonitorFeed({ data: {
 				boardId: currentBoard.id,
-				weather,
-				feedEvents: feed?.events ?? [],
-				solix: solix ? {
-					ok: solix.ok,
-					solarW: solix.solarW,
-					homeW: solix.homeW,
-					gridW: solix.gridW,
-					batteryW: solix.batteryW,
-					batteryStatus: solix.batteryStatus ?? null,
-					soc: solix.soc,
-					pv1W: solix.pv1W ?? null,
-					pv2W: solix.pv2W ?? null,
-					pv3W: solix.pv3W ?? null,
-					pv4W: solix.pv4W ?? null,
-					totalKwh: solix.totalKwh,
-					savedEur: solix.savedEur
+				weather: curWeather,
+				feedEvents: curFeedEvents,
+				solix: curSolix ? {
+					ok: curSolix.ok,
+					solarW: curSolix.solarW,
+					homeW: curSolix.homeW,
+					gridW: curSolix.gridW,
+					batteryW: curSolix.batteryW,
+					batteryStatus: curSolix.batteryStatus ?? null,
+					soc: curSolix.soc,
+					pv1W: curSolix.pv1W ?? null,
+					pv2W: curSolix.pv2W ?? null,
+					pv3W: curSolix.pv3W ?? null,
+					pv4W: curSolix.pv4W ?? null,
+					totalKwh: curSolix.totalKwh,
+					savedEur: curSolix.savedEur
 				} : null
 			} });
 			if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") return res.ok;
@@ -1974,7 +2007,7 @@ function useHerd(code, options) {
 		const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
 		if (!smeeUrl.startsWith("https://smee.io/")) return false;
 		try {
-			const payload = buildDirectFeedPayload(freshSnap, weather, feed?.events ?? [], solix);
+			const payload = buildDirectFeedPayload(freshSnap, curWeather, curFeedEvents, curSolix);
 			return (await fetch(smeeUrl, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -1984,47 +2017,20 @@ function useHerd(code, options) {
 		} catch {
 			return false;
 		}
-	}, [
-		queryClient,
-		code,
-		snap,
-		weather,
-		feed?.events,
-		solix
-	]);
-	const lastPushedRef = (0, import_react.useRef)("");
+	}, [queryClient, code]);
 	(0, import_react.useEffect)(() => {
-		if (listenFeed || !board) return;
-		const stamp = JSON.stringify({
-			name: board.name,
-			city: board.city,
-			lat: board.lat,
-			lon: board.lon,
-			tz: board.tz,
-			icsUrl: board.icsUrl,
-			prefs: board.prefs ?? DEFAULT_PREFS,
-			events: (snap?.events ?? []).map((e) => `${e.id}:${e.startsAt}:${e.title}`),
-			weatherTemp: weather?.temp,
-			weatherCode: weather?.code,
-			feedLen: feed?.events.length ?? 0,
-			soc: solix?.soc,
-			solarW: solix?.solarW
-		});
-		if (stamp === lastPushedRef.current) return;
-		lastPushedRef.current = stamp;
+		if (listenFeed || !snap?.board) return;
+		if (makePushStamp(snap, weather, feed?.events ?? [], solix) === lastPushedRef.current) return;
 		const timer = window.setTimeout(() => {
-			pushFeed();
-		}, 180);
+			pushFeed(snap);
+		}, 150);
 		return () => window.clearTimeout(timer);
 	}, [
 		listenFeed,
-		board,
-		snap?.events,
-		weather?.temp,
-		weather?.code,
-		feed?.events.length,
-		solix?.soc,
-		solix?.solarW,
+		snap,
+		weather,
+		feed,
+		solix,
 		pushFeed
 	]);
 	const smeeListenUrl = prefs?.smeeUrl ?? "";
@@ -2036,14 +2042,18 @@ function useHerd(code, options) {
 		let closed = false;
 		const connect = () => {
 			if (closed) return;
+			source?.close();
 			source = new EventSource(smeeListenUrl);
 			source.onopen = () => {
 				wait = 1e3;
 			};
 			source.onmessage = (ev) => {
 				try {
-					const body = JSON.parse(ev.data)?.body;
-					if (!body || !isRecord(body)) return;
+					let rawBody = JSON.parse(ev.data)?.body;
+					if (typeof rawBody === "string") rawBody = JSON.parse(rawBody);
+					if (!rawBody || !isRecord(rawBody)) return;
+					const body = rawBody;
+					if (body._sender === CLIENT_SENDER_ID) return;
 					const prev = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? readLocalSnap(code);
 					const rawLook = isRecord(body.look) ? body.look : {};
 					const incomingLook = rawLook;
@@ -2089,6 +2099,25 @@ function useHerd(code, options) {
 					};
 					writeLocalSnap(nextSnap);
 					queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+					if ("weather" in body || "solix" in body) {
+						const liveKey = [
+							"live",
+							nextSnap.board.id,
+							nextSnap.board.lat ?? null,
+							nextSnap.board.lon ?? null,
+							nextSnap.board.tz ?? "Europe/Berlin",
+							nextSnap.board.icsUrl ?? "",
+							nextSnap.board.prefs?.solix?.jsonUrl ?? ""
+						];
+						queryClient.setQueryData(liveKey, (oldLive) => {
+							const prevLive = isRecord(oldLive) ? oldLive : {};
+							return {
+								weather: isRecord(body.weather) ? body.weather : prevLive.weather ?? null,
+								solix: isRecord(body.solix) ? body.solix : prevLive.solix ?? null,
+								feed: isRecord(prevLive.feed) ? prevLive.feed : null
+							};
+						});
+					}
 				} catch {}
 			};
 			source.onerror = () => {
@@ -2098,8 +2127,11 @@ function useHerd(code, options) {
 			};
 		};
 		connect();
+		const onOnline = () => connect();
+		window.addEventListener("online", onOnline);
 		return () => {
 			closed = true;
+			window.removeEventListener("online", onOnline);
 			source?.close();
 			if (timer) window.clearTimeout(timer);
 		};
@@ -2150,7 +2182,8 @@ function useHerd(code, options) {
 			return nextSnap;
 		};
 		if (localOnlyRef.current) {
-			applyLocalPatch();
+			const nextSnap = applyLocalPatch();
+			pushFeed(nextSnap);
 			return;
 		}
 		try {
@@ -2171,14 +2204,16 @@ function useHerd(code, options) {
 			if (updated) {
 				writeLocalSnap(updated);
 				queryClient.setQueryData(["board", code ?? "default"], updated);
-				pushFeed();
+				pushFeed(updated);
 				return;
 			}
 			localOnlyRef.current = true;
-			applyLocalPatch();
+			const nextSnap = applyLocalPatch();
+			pushFeed(nextSnap);
 		} catch (err) {
 			if (localOnlyRef.current) {
-				applyLocalPatch();
+				const nextSnap = applyLocalPatch();
+				pushFeed(nextSnap);
 				return;
 			}
 			setError(err instanceof Error ? err.message : "Änderung konnte nicht gespeichert werden.");
@@ -2209,9 +2244,11 @@ function useHerd(code, options) {
 			};
 			writeLocalSnap(nextSnap);
 			queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+			return nextSnap;
 		};
 		if (localOnlyRef.current) {
-			saveEventLocally();
+			const nextSnap = saveEventLocally();
+			pushFeed(nextSnap);
 			return;
 		}
 		try {
@@ -2223,7 +2260,8 @@ function useHerd(code, options) {
 			} });
 			if (created instanceof Response || !isRecord(created) || typeof created.id !== "string") {
 				localOnlyRef.current = true;
-				saveEventLocally();
+				const nextSnap = saveEventLocally();
+				pushFeed(nextSnap);
 				return;
 			}
 			await queryClient.invalidateQueries({ queryKey: ["board", code ?? "default"] });
@@ -2249,9 +2287,11 @@ function useHerd(code, options) {
 			};
 			writeLocalSnap(nextSnap);
 			queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+			return nextSnap;
 		};
 		if (localOnlyRef.current) {
-			removeEventLocally();
+			const nextSnap = removeEventLocally();
+			pushFeed(nextSnap);
 			return;
 		}
 		try {
@@ -2261,7 +2301,8 @@ function useHerd(code, options) {
 			} });
 			if (deleted instanceof Response || !isRecord(deleted) || deleted.ok !== true) {
 				localOnlyRef.current = true;
-				removeEventLocally();
+				const nextSnap = removeEventLocally();
+				pushFeed(nextSnap);
 				return;
 			}
 			await queryClient.invalidateQueries({ queryKey: ["board", code ?? "default"] });
@@ -2280,6 +2321,7 @@ function useHerd(code, options) {
 		await queryClient.invalidateQueries({ queryKey: ["live"] });
 		pushFeed();
 	}, [queryClient, pushFeed]);
+	const stablePushFeed = (0, import_react.useCallback)(() => pushFeed(), [pushFeed]);
 	return {
 		snap,
 		weather,
@@ -2292,7 +2334,7 @@ function useHerd(code, options) {
 		addEvent,
 		removeEvent,
 		refreshLive,
-		pushFeed
+		pushFeed: stablePushFeed
 	};
 }
 export { searchBrowserCities as a, fetchCities as i, SolixViz as n, useHerd as o, cn as r, MonitorView as t };

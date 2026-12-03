@@ -13,8 +13,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const herd = useHerd();
   const [mode, setMode] = useState<"monitor" | "remote">("monitor");
+  const herd = useHerd(undefined, { listenFeed: mode === "monitor" });
   const [menuOpen, setMenuOpen] = useState(false);
   const [anchor] = useState(() => new Date().toISOString());
 

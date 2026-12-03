@@ -57,6 +57,11 @@ export type Herd = {
 
 const LOCAL_SNAP_KEY = "herd.board-snap.v1";
 
+const CLIENT_SENDER_ID =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -330,6 +335,7 @@ function buildDirectFeedPayload(
   });
 
   return {
+    _sender: CLIENT_SENDER_ID,
     tz: board.tz,
     name: board.name,
     city: board.city,
@@ -365,6 +371,34 @@ function buildDirectFeedPayload(
       allDay: e.allDay ?? false,
     })),
   };
+}
+
+function makePushStamp(
+  snap: BoardSnap,
+  weather: WeatherNow | null,
+  feedEvents: LiveEvent[],
+  solix: SolixNow | null,
+): string {
+  const board = snap.board;
+  return JSON.stringify({
+    name: board.name,
+    city: board.city,
+    lat: board.lat,
+    lon: board.lon,
+    tz: board.tz,
+    icsUrl: board.icsUrl,
+    prefs: board.prefs ?? DEFAULT_PREFS,
+    events: (snap.events ?? []).map(
+      (e) => `${e.id}:${e.startsAt}:${e.title}:${e.place ?? ""}`,
+    ),
+    weatherTemp: weather?.temp ?? null,
+    weatherCode: weather?.code ?? null,
+    feedLen: feedEvents.length,
+    soc: solix?.soc ?? null,
+    solarW: solix?.solarW ?? null,
+    homeW: solix?.homeW ?? null,
+    gridW: solix?.gridW ?? null,
+  });
 }
 
 export function useNight(
@@ -477,108 +511,103 @@ export function useHerd(
   const solix = liveQuery.data?.solix ?? null;
   const feed = liveQuery.data?.feed ?? null;
 
-  const pushFeed = useCallback(async (): Promise<boolean> => {
-    const freshSnap =
-      normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
-      snap;
-    if (!freshSnap?.board) return false;
-    const currentBoard = freshSnap.board;
-
-    if (!localOnlyRef.current) {
-      try {
-        const res = await pushMonitorFeed({
-          data: {
-            boardId: currentBoard.id,
-            weather,
-            feedEvents: feed?.events ?? [],
-            solix: solix
-              ? {
-                  ok: solix.ok,
-                  solarW: solix.solarW,
-                  homeW: solix.homeW,
-                  gridW: solix.gridW,
-                  batteryW: solix.batteryW,
-                  batteryStatus: solix.batteryStatus ?? null,
-                  soc: solix.soc,
-                  pv1W: solix.pv1W ?? null,
-                  pv2W: solix.pv2W ?? null,
-                  pv3W: solix.pv3W ?? null,
-                  pv4W: solix.pv4W ?? null,
-                  totalKwh: solix.totalKwh,
-                  savedEur: solix.savedEur,
-                }
-              : null,
-          },
-        });
-        if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") {
-          return res.ok;
-        }
-        localOnlyRef.current = true;
-      } catch {
-        localOnlyRef.current = true;
-      }
-    }
-
-    const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
-    if (!smeeUrl.startsWith("https://smee.io/")) {
-      return false;
-    }
-    try {
-      const payload = buildDirectFeedPayload(
-        freshSnap,
-        weather,
-        feed?.events ?? [],
-        solix,
-      );
-      const posted = await fetch(smeeUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(6000),
-      });
-      return posted.ok;
-    } catch {
-      return false;
-    }
-  }, [queryClient, code, snap, weather, feed?.events, solix]);
-
+  const latestWeatherRef = useRef<WeatherNow | null>(weather);
+  const latestSolixRef = useRef<SolixNow | null>(solix);
+  const latestFeedRef = useRef<{ events: LiveEvent[]; error?: string } | null>(feed);
   const lastPushedRef = useRef("");
-  useEffect(() => {
-    if (listenFeed || !board) return;
-    const stamp = JSON.stringify({
-      name: board.name,
-      city: board.city,
-      lat: board.lat,
-      lon: board.lon,
-      tz: board.tz,
-      icsUrl: board.icsUrl,
-      prefs: board.prefs ?? DEFAULT_PREFS,
-      events: (snap?.events ?? []).map((e) => `${e.id}:${e.startsAt}:${e.title}`),
-      weatherTemp: weather?.temp,
-      weatherCode: weather?.code,
-      feedLen: feed?.events.length ?? 0,
-      soc: solix?.soc,
-      solarW: solix?.solarW,
-    });
-    if (stamp === lastPushedRef.current) return;
-    lastPushedRef.current = stamp;
-    const timer = window.setTimeout(() => {
-      void pushFeed();
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [
-    listenFeed,
-    board,
-    snap?.events,
-    weather?.temp,
-    weather?.code,
-    feed?.events.length,
-    solix?.soc,
-    solix?.solarW,
-    pushFeed,
-  ]);
+  latestWeatherRef.current = weather;
+  latestSolixRef.current = solix;
+  latestFeedRef.current = feed;
 
-  // Listen to live Smee updates on locked TV browser route (/tv/$code)
+  const pushFeed = useCallback(
+    async (snapOverride?: BoardSnap): Promise<boolean> => {
+      const freshSnap =
+        snapOverride ??
+        normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code);
+      if (!freshSnap?.board) return false;
+      const currentBoard = freshSnap.board;
+      const curWeather = latestWeatherRef.current;
+      const curFeedEvents = latestFeedRef.current?.events ?? [];
+      const curSolix = latestSolixRef.current;
+
+      lastPushedRef.current = makePushStamp(
+        freshSnap,
+        curWeather,
+        curFeedEvents,
+        curSolix,
+      );
+
+      if (!localOnlyRef.current) {
+        try {
+          const res = await pushMonitorFeed({
+            data: {
+              boardId: currentBoard.id,
+              weather: curWeather,
+              feedEvents: curFeedEvents,
+              solix: curSolix
+                ? {
+                    ok: curSolix.ok,
+                    solarW: curSolix.solarW,
+                    homeW: curSolix.homeW,
+                    gridW: curSolix.gridW,
+                    batteryW: curSolix.batteryW,
+                    batteryStatus: curSolix.batteryStatus ?? null,
+                    soc: curSolix.soc,
+                    pv1W: curSolix.pv1W ?? null,
+                    pv2W: curSolix.pv2W ?? null,
+                    pv3W: curSolix.pv3W ?? null,
+                    pv4W: curSolix.pv4W ?? null,
+                    totalKwh: curSolix.totalKwh,
+                    savedEur: curSolix.savedEur,
+                  }
+                : null,
+            },
+          });
+          if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") {
+            return res.ok;
+          }
+          localOnlyRef.current = true;
+        } catch {
+          localOnlyRef.current = true;
+        }
+      }
+
+      const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
+      if (!smeeUrl.startsWith("https://smee.io/")) {
+        return false;
+      }
+      try {
+        const payload = buildDirectFeedPayload(
+          freshSnap,
+          curWeather,
+          curFeedEvents,
+          curSolix,
+        );
+        const posted = await fetch(smeeUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(6000),
+        });
+        return posted.ok;
+      } catch {
+        return false;
+      }
+    },
+    [queryClient, code],
+  );
+
+  useEffect(() => {
+    if (listenFeed || !snap?.board) return;
+    const stamp = makePushStamp(snap, weather, feed?.events ?? [], solix);
+    if (stamp === lastPushedRef.current) return;
+    const timer = window.setTimeout(() => {
+      void pushFeed(snap);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [listenFeed, snap, weather, feed, solix, pushFeed]);
+
+  // Listen to live Smee updates in Monitor mode (/ and /tv/$code)
   const smeeListenUrl = prefs?.smeeUrl ?? "";
   useEffect(() => {
     if (!listenFeed || !smeeListenUrl.startsWith("https://smee.io/")) return;
@@ -589,15 +618,22 @@ export function useHerd(
 
     const connect = () => {
       if (closed) return;
+      source?.close();
       source = new EventSource(smeeListenUrl);
       source.onopen = () => {
         wait = 1000;
       };
       source.onmessage = (ev) => {
         try {
-          const msg = JSON.parse(ev.data) as { body?: Record<string, unknown> };
-          const body = msg?.body;
-          if (!body || !isRecord(body)) return;
+          const msg = JSON.parse(ev.data) as { body?: unknown };
+          let rawBody = msg?.body;
+          if (typeof rawBody === "string") {
+            rawBody = JSON.parse(rawBody);
+          }
+          if (!rawBody || !isRecord(rawBody)) return;
+          const body = rawBody;
+          if (body._sender === CLIENT_SENDER_ID) return;
+
           const prev =
             normalizeSnap(
               queryClient.getQueryData(["board", code ?? "default"]),
@@ -661,6 +697,30 @@ export function useHerd(
           };
           writeLocalSnap(nextSnap);
           queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+
+          if ("weather" in body || "solix" in body) {
+            const liveKey = [
+              "live",
+              nextSnap.board.id,
+              nextSnap.board.lat ?? null,
+              nextSnap.board.lon ?? null,
+              nextSnap.board.tz ?? "Europe/Berlin",
+              nextSnap.board.icsUrl ?? "",
+              nextSnap.board.prefs?.solix?.jsonUrl ?? "",
+            ];
+            queryClient.setQueryData(liveKey, (oldLive: unknown) => {
+              const prevLive = isRecord(oldLive) ? oldLive : {};
+              return {
+                weather: isRecord(body.weather)
+                  ? (body.weather as WeatherNow)
+                  : (prevLive.weather ?? null),
+                solix: isRecord(body.solix)
+                  ? (body.solix as SolixNow)
+                  : (prevLive.solix ?? null),
+                feed: isRecord(prevLive.feed) ? prevLive.feed : null,
+              };
+            });
+          }
         } catch {
           // ignore malformed SSE messages
         }
@@ -672,9 +732,12 @@ export function useHerd(
       };
     };
     connect();
+    const onOnline = () => connect();
+    window.addEventListener("online", onOnline);
 
     return () => {
       closed = true;
+      window.removeEventListener("online", onOnline);
       source?.close();
       if (timer) window.clearTimeout(timer);
     };
@@ -717,7 +780,8 @@ export function useHerd(
       };
 
       if (localOnlyRef.current) {
-        applyLocalPatch();
+        const nextSnap = applyLocalPatch();
+        void pushFeed(nextSnap);
         return;
       }
 
@@ -741,14 +805,16 @@ export function useHerd(
         if (updated) {
           writeLocalSnap(updated);
           queryClient.setQueryData(["board", code ?? "default"], updated);
-          void pushFeed();
+          void pushFeed(updated);
           return;
         }
         localOnlyRef.current = true;
-        applyLocalPatch();
+        const nextSnap = applyLocalPatch();
+        void pushFeed(nextSnap);
       } catch (err) {
         if (localOnlyRef.current) {
-          applyLocalPatch();
+          const nextSnap = applyLocalPatch();
+          void pushFeed(nextSnap);
           return;
         }
         setError(
@@ -765,7 +831,7 @@ export function useHerd(
     async (title: string, startsAt: string, place: string) => {
       if (!board) return;
       setError(null);
-      const saveEventLocally = () => {
+      const saveEventLocally = (): BoardSnap => {
         const current =
           normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
           normalizeSnap(snap, code) ??
@@ -787,9 +853,11 @@ export function useHerd(
         };
         writeLocalSnap(nextSnap);
         queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        return nextSnap;
       };
       if (localOnlyRef.current) {
-        saveEventLocally();
+        const nextSnap = saveEventLocally();
+        void pushFeed(nextSnap);
         return;
       }
       try {
@@ -798,7 +866,8 @@ export function useHerd(
         });
         if (created instanceof Response || !isRecord(created) || typeof created.id !== "string") {
           localOnlyRef.current = true;
-          saveEventLocally();
+          const nextSnap = saveEventLocally();
+          void pushFeed(nextSnap);
           return;
         }
         await queryClient.invalidateQueries({
@@ -820,7 +889,7 @@ export function useHerd(
     async (eventId: string) => {
       if (!board) return;
       setError(null);
-      const removeEventLocally = () => {
+      const removeEventLocally = (): BoardSnap => {
         const current =
           normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
           normalizeSnap(snap, code) ??
@@ -831,16 +900,19 @@ export function useHerd(
         };
         writeLocalSnap(nextSnap);
         queryClient.setQueryData(["board", code ?? "default"], nextSnap);
+        return nextSnap;
       };
       if (localOnlyRef.current) {
-        removeEventLocally();
+        const nextSnap = removeEventLocally();
+        void pushFeed(nextSnap);
         return;
       }
       try {
         const deleted = await deleteBoardEvent({ data: { boardId: board.id, eventId } });
         if (deleted instanceof Response || !isRecord(deleted) || deleted.ok !== true) {
           localOnlyRef.current = true;
-          removeEventLocally();
+          const nextSnap = removeEventLocally();
+          void pushFeed(nextSnap);
           return;
         }
         await queryClient.invalidateQueries({
@@ -863,6 +935,8 @@ export function useHerd(
     void pushFeed();
   }, [queryClient, pushFeed]);
 
+  const stablePushFeed = useCallback(() => pushFeed(), [pushFeed]);
+
   const feedLink = board?.prefs?.smeeUrl || "";
 
   return {
@@ -877,6 +951,6 @@ export function useHerd(
     addEvent,
     removeEvent,
     refreshLive,
-    pushFeed,
+    pushFeed: stablePushFeed,
   };
 }

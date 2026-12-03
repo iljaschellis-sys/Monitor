@@ -562,9 +562,16 @@ const state = {
   solixUrl: ""
 };
 let slides = [];
+let prevSlidesKey = "";
 let slideAt = 0;
 let slideMs = 30000;
 let slideWait = 0;
+let nativeSolix = null;
+let nativeSolixUrl = "";
+let nativeWeather = null;
+let nativeWeatherCoords = "";
+let nativeIcsEvents = null;
+let nativeIcsUrl = "";
 const CHARTS = ["ring", "dashboard", "fluss", "bilanz", "kacheln", "saeulen", "zeile"];
 const C = { solar: "#E2A322", home: "#E07A3D", grid: "#D25B4A", export: "#3E9B6D", battery: "#3AA89A" };
 let phoneChart = "ring";
@@ -938,8 +945,37 @@ function setHidden(id, hide) {
   });
 }
 
-function apply(data) {
-  if (!data || typeof data !== "object") return;
+function apply(rawInput, fromRemote) {
+  if (!rawInput || typeof rawInput !== "object") return;
+  const data = Object.assign({}, rawInput);
+
+  if (fromRemote) {
+    const incomingSolixUrl = typeof data.solixUrl === "string" ? data.solixUrl : state.solixUrl;
+    if (incomingSolixUrl !== nativeSolixUrl) {
+      nativeSolix = null;
+      nativeSolixUrl = incomingSolixUrl || "";
+    } else if (nativeSolix && (!data.solix || data.solix.ok === false)) {
+      data.solix = nativeSolix;
+    }
+
+    const incomingCoords = (typeof data.lat === "number" ? data.lat : state.lat) + "," + (typeof data.lon === "number" ? data.lon : state.lon);
+    if (incomingCoords !== nativeWeatherCoords) {
+      nativeWeather = null;
+      nativeWeatherCoords = incomingCoords;
+    } else if (nativeWeather && (!data.weather || data.weather.temp == null)) {
+      data.weather = nativeWeather;
+    }
+
+    const incomingIcs = typeof data.ics === "string" ? data.ics : state.ics;
+    if (incomingIcs !== nativeIcsUrl) {
+      nativeIcsEvents = null;
+      nativeIcsUrl = incomingIcs || "";
+    } else if (nativeIcsEvents && nativeIcsUrl) {
+      const manual = Array.isArray(data.manualEvents) ? data.manualEvents : (Array.isArray(data.events) ? data.events : []);
+      data.events = manual.concat(nativeIcsEvents);
+    }
+  }
+
   let stamp = "";
   try { stamp = JSON.stringify(data); } catch (e) { stamp = ""; }
   if (stamp && stamp === window.__stamp) return;
@@ -973,10 +1009,16 @@ function apply(data) {
   }
 
   slides = Array.isArray(look.photos) && look.photos.length ? look.photos : (look.photoUrl ? [look.photoUrl] : (look.photo ? [look.photo] : []));
+  const nextSlidesKey = slides.join("|") + "::" + (look.photoPlace || "");
+  if (nextSlidesKey !== prevSlidesKey) {
+    prevSlidesKey = nextSlidesKey;
+    slideAt = 0;
+    slideWait = 0;
+  }
   slideMs = Math.max(10, look.slideSeconds || 30) * 1000;
   const hasPhoto = slides.length > 0 && look.photoPlace !== "off";
   if (hasPhoto) {
-    showPhoto(slides[0]);
+    showPhoto(slides[slideAt % slides.length]);
   } else {
     showPhoto("");
   }
@@ -1142,29 +1184,35 @@ function expandIcs(raw) {
 }
 
 window.__net = function (kind, text) {
-  const data = window.__last || { tz: state.tz, city: state.city, look: { surface: "editorial", layout: "spalte" }, tools: {}, events: [] };
+  const data = Object.assign({}, window.__last || { tz: state.tz, city: state.city, look: { surface: "editorial", layout: "spalte" }, tools: {}, events: [] });
   if (kind === "solix") {
     const solix = liveSolix(text);
     if (!solix) return;
+    nativeSolix = solix;
+    nativeSolixUrl = state.solixUrl || "";
     data.solix = solix;
   } else if (kind === "weather") {
     const weather = liveWeather(text);
     if (!weather) return;
+    nativeWeather = weather;
+    nativeWeatherCoords = state.lat + "," + state.lon;
     data.weather = weather;
   } else if (kind === "ics") {
     const icsEvents = expandIcs(text);
+    nativeIcsEvents = icsEvents;
+    nativeIcsUrl = state.ics || "";
     const manual = Array.isArray(data.manualEvents) ? data.manualEvents : [];
     data.events = manual.concat(icsEvents);
   } else return;
   window.__stamp = "";
-  apply(data);
+  apply(data, false);
 };
 
 let booted = false;
 try {
   const saved = JSON.parse(localStorage.getItem("monitor") || "null");
   if (saved) {
-    apply(saved);
+    apply(saved, false);
     booted = true;
   }
 } catch (e) {}
@@ -1177,7 +1225,7 @@ if (!booted) {
     look: { surface: "editorial", layout: "spalte", chart: "ring", days: 2, allDay: true, seconds: true },
     tools: { clock: true, date: true, weather: true, calendar: true, solix: true },
     events: []
-  });
+  }, false);
 }
 
 tick();
@@ -1185,22 +1233,41 @@ setInterval(tick, 1000);
 
 if (FEED.indexOf("https://smee.io/") === 0) {
   let wait = 1000;
+  let activeSource = null;
+  let retryTimer = 0;
   function listen() {
+    if (retryTimer) {
+      window.clearTimeout(retryTimer);
+      retryTimer = 0;
+    }
+    if (activeSource) {
+      try { activeSource.close(); } catch (e) {}
+    }
     const source = new EventSource(FEED);
+    activeSource = source;
     source.onopen = function () { wait = 1000; };
     source.onmessage = function (ev) {
       try {
         const msg = JSON.parse(ev.data);
-        if (msg && msg.body && (msg.body.tz || msg.body.look)) apply(msg.body);
+        let body = msg && msg.body;
+        if (typeof body === "string") body = JSON.parse(body);
+        if (body && typeof body === "object" && (body.tz || body.look || body.tools || body.events)) {
+          apply(body, true);
+        }
       } catch (e) {}
     };
     source.onerror = function () {
-      source.close();
-      window.setTimeout(listen, wait);
+      try { source.close(); } catch (e) {}
+      if (activeSource === source) activeSource = null;
+      retryTimer = window.setTimeout(listen, wait);
       wait = Math.min(wait * 2, 15000);
     };
   }
   listen();
+  window.addEventListener("online", listen);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && (!activeSource || activeSource.readyState === 2)) listen();
+  });
 }
 </script>
 </body>
