@@ -22,6 +22,8 @@ html, body {
   --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .ed-stage {
+  --ed-scale: 1;
+  --ed-base: 16px;
   --ed-bg: #fdfcf9;
   --ed-bg-image: none;
   --ed-sidebar: #f6f4ef;
@@ -35,19 +37,26 @@ html, body {
   --ed-next-row: rgba(184, 55, 40, 0.08);
   --ed-font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --ed-radius: 4px;
+  --ed-radius: 0.25em;
   --ed-time-weight: 500;
   --ed-time-italic: normal;
 
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  font-size: var(--ed-base);
   background-color: var(--ed-bg);
   background-image: var(--ed-bg-image);
   background-size: cover;
   background-position: center;
   color: var(--ed-ink);
   font-family: var(--ed-font-body);
+}
+.ed-stage.ed-tv-safe {
+  padding: max(0.32em, env(safe-area-inset-top))
+    max(0.45em, env(safe-area-inset-right))
+    max(0.32em, env(safe-area-inset-bottom))
+    max(0.45em, env(safe-area-inset-left));
 }
 .ed-stage[data-variation="firetv"] {
   --ed-bg: #121418;
@@ -63,7 +72,7 @@ html, body {
   --ed-next-row: rgba(231, 161, 90, 0.16);
   --ed-font-display: "Fraunces", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 12px;
+  --ed-radius: 0.75em;
   --ed-time-weight: 600;
 }
 .ed-stage[data-variation="pergament"] {
@@ -80,7 +89,7 @@ html, body {
   --ed-next-row: rgba(194, 81, 40, 0.11);
   --ed-font-display: "Fraunces", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 14px;
+  --ed-radius: 0.9em;
   --ed-time-weight: 600;
   --ed-time-italic: italic;
 }
@@ -98,7 +107,7 @@ html, body {
   --ed-next-row: rgba(29, 78, 216, 0.09);
   --ed-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 7px;
+  --ed-radius: 0.45em;
   --ed-time-weight: 600;
 }
 .ed-stage[data-variation="botanik"] {
@@ -115,7 +124,7 @@ html, body {
   --ed-next-row: rgba(132, 204, 150, 0.16);
   --ed-font-display: "Cormorant Garamond", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 8px;
+  --ed-radius: 0.5em;
   --ed-time-weight: 500;
 }
 .ed-stage.ed-dark {
@@ -132,18 +141,18 @@ html, body {
 }
 .ed-meta-label {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: calc(0.66 * var(--ed-base));
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--ed-muted);
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: calc(0.45 * var(--ed-base));
   flex-shrink: 0;
 }
 .ed-hero-time {
   font-family: var(--ed-font-display);
-  font-size: clamp(3.6rem, 7.6vw, 6.8rem);
+  font-size: 5.5em;
   font-weight: var(--ed-time-weight);
   font-style: var(--ed-time-italic);
   line-height: 0.88;
@@ -164,7 +173,7 @@ html, body {
 }
 .ed-hero-date {
   font-family: var(--ed-font-display);
-  font-size: clamp(1.2rem, 1.95vw, 1.9rem);
+  font-size: 1.65em;
   font-weight: 600;
   line-height: 1.12;
   text-wrap: balance;
@@ -177,11 +186,11 @@ html, body {
   min-height: 0;
 }
 .ed-hero {
-  padding: clamp(1.25rem, 2.6vw, 2.25rem);
+  padding: 1.85em 2em;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1.2em;
   border-right: 1px solid var(--ed-faint);
   min-width: 0;
   min-height: 0;
@@ -189,7 +198,8 @@ html, body {
 .ed-hero-head {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.75em;
+  min-width: 0;
 }
 .ed-has-photo .ed-hero { background: transparent; }
 .ed-has-photo .ed-sidebar { background: rgba(22, 20, 18, 0.84); }
@@ -200,17 +210,18 @@ html, body {
 }
 .ed-hero-weather {
   border-top: 1px solid var(--ed-faint);
-  padding-top: 1rem;
+  padding-top: 1em;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
+  min-width: 0;
 }
 .ed-sidebar {
   background: var(--ed-sidebar);
-  padding: clamp(1.15rem, 2.4vw, 2rem);
+  padding: 1.6em 1.8em;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1em;
   overflow: hidden;
   min-width: 0;
   min-height: 0;
@@ -218,14 +229,14 @@ html, body {
 .ed-sidebar-block {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
   min-width: 0;
   min-height: 0;
 }
 .ed-sidebar-cal {
   flex: 1 1 0%;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding-right: 0.25em;
 }
 .ed-sidebar-solix {
   flex: 0 0 auto;
@@ -242,37 +253,37 @@ html, body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  padding: 0.85rem 1.5rem;
+  gap: 0.75em 1.5em;
+  padding: 0.85em 1.5em;
   border-bottom: 1px solid var(--ed-faint);
   background: var(--ed-bg);
 }
 .ed-stage[data-variation="firetv"] .ed-trio-block,
 .ed-stage[data-variation="pergament"] .ed-trio-block,
 .ed-stage[data-variation="botanik"] .ed-trio-block {
-  margin: 0.9rem 1.15rem 0;
+  margin: 0.9em 1.15em 0;
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
   background: var(--ed-sidebar);
 }
 .ed-has-photo .ed-trio-block { background: rgba(22, 20, 18, 0.76); }
 .ed-trio-item { min-width: 0; }
-.ed-trio-clock .ed-hero-time { font-size: clamp(2.5rem, 4.4vw, 4.1rem); line-height: 0.88; }
+.ed-trio-clock .ed-hero-time { font-size: 3.7em; line-height: 0.88; }
 .ed-trio-date {
-  flex: 1 1 14rem;
+  flex: 1 1 14em;
   border-left: 1px solid var(--ed-faint);
-  padding-left: 1.35rem;
+  padding-left: 1.35em;
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.22em;
 }
-.ed-trio-date .ed-hero-date { font-size: clamp(1.15rem, 1.8vw, 1.65rem); }
+.ed-trio-date .ed-hero-date { font-size: 1.55em; }
 .ed-trio-weather {
   border-left: 1px solid var(--ed-faint);
-  padding-left: 1.35rem;
+  padding-left: 1.35em;
 }
-.ed-trio-weather .ed-temp-val { font-size: clamp(2rem, 3vw, 2.8rem); }
-.ed-trio-weather .ed-weather-details { font-size: 0.8rem; line-height: 1.38; }
+.ed-trio-weather .ed-temp-val { font-size: 2.55em; }
+.ed-trio-weather .ed-weather-details { font-size: calc(0.8 * var(--ed-base)); line-height: 1.38; }
 .ed-trio-body {
   display: grid;
   grid-template-columns: 1.25fr 0.85fr;
@@ -285,16 +296,16 @@ html, body {
 .ed-stage[data-variation="firetv"] .ed-trio-body,
 .ed-stage[data-variation="pergament"] .ed-trio-body,
 .ed-stage[data-variation="botanik"] .ed-trio-body {
-  gap: 0.9rem;
-  padding: 0.9rem 1.15rem 1.1rem;
+  gap: 0.9em;
+  padding: 0.9em 1.15em 1.1em;
   background: transparent;
 }
 .ed-trio-body .ed-zone {
   background: var(--ed-bg);
-  padding: 1rem 1.35rem;
+  padding: 1em 1.35em;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -313,25 +324,25 @@ html, body {
 .ed-weather-widget {
   display: flex;
   align-items: center;
-  gap: 0.95rem;
+  gap: 0.95em;
 }
 .ed-temp-val {
   font-family: var(--ed-font-display);
-  font-size: clamp(2.15rem, 3.4vw, 3.35rem);
+  font-size: 2.75em;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.14em;
   flex-shrink: 0;
 }
 .ed-wmark {
-  font-size: 1.55rem;
+  font-size: calc(1.55 * var(--ed-base));
   color: var(--ed-accent);
 }
 .ed-weather-details {
-  font-size: 0.84rem;
+  font-size: calc(0.84 * var(--ed-base));
   color: var(--ed-muted);
   line-height: 1.44;
   min-width: 0;
@@ -344,24 +355,28 @@ html, body {
 .ed-agenda-list {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
 }
 .ed-agenda-list.ed-agenda-multi {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem 1.2rem;
+  gap: 0.7em 1.2em;
   align-items: start;
+}
+.ed-agenda-list.ed-agenda-multi.ed-agenda-3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .ed-agenda-day {
   border-top: 1px solid var(--ed-faint);
-  padding-top: 0.45rem;
+  padding-top: 0.45em;
   min-width: 0;
 }
 .ed-agenda-list:not(.ed-agenda-multi) > .ed-agenda-day:first-child {
   border-top: none;
   padding-top: 0;
 }
-.ed-agenda-multi > .ed-agenda-day:nth-child(-n + 2) {
+.ed-agenda-multi:not(.ed-agenda-3col) > .ed-agenda-day:nth-child(-n + 2),
+.ed-agenda-multi.ed-agenda-3col > .ed-agenda-day:nth-child(-n + 3) {
   border-top: none;
   padding-top: 0;
 }
@@ -369,12 +384,12 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.3rem;
+  gap: 0.5em;
+  margin-bottom: 0.3em;
 }
 .ed-day-title h3 {
   font-family: var(--ed-font-display);
-  font-size: 1.25rem;
+  font-size: calc(1.25 * var(--ed-base));
   font-style: italic;
   font-weight: 600;
   line-height: 1.05;
@@ -382,17 +397,17 @@ html, body {
 .ed-day-events {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.14rem;
+  gap: 0.14em;
 }
 .ed-day-events.ed-day-events-2col {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.2rem 1rem;
+  gap: 0.2em 1em;
 }
 .ed-event-row {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.32rem 0.4rem;
+  gap: calc(0.55 * var(--ed-base));
+  padding: calc(0.32 * var(--ed-base)) calc(0.4 * var(--ed-base));
   border-bottom: 1px solid var(--ed-faint);
   border-radius: calc(var(--ed-radius) * 0.55);
   min-width: 0;
@@ -402,18 +417,18 @@ html, body {
 .ed-stage[data-variation="botanik"] .ed-event-row {
   background: var(--ed-panel);
   border-bottom: none;
-  padding: 0.34rem 0.55rem;
-  margin-bottom: 0.12rem;
+  padding: calc(0.34 * var(--ed-base)) calc(0.55 * var(--ed-base));
+  margin-bottom: calc(0.12 * var(--ed-base));
 }
 .ed-event-row-next {
   background: var(--ed-next-row) !important;
 }
 .ed-event-time {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--ed-base));
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-  min-width: 3.4rem;
+  min-width: calc(3.4 * var(--ed-base));
   color: var(--ed-muted);
 }
 .ed-event-row-next .ed-event-time {
@@ -423,7 +438,7 @@ html, body {
 .ed-event-name {
   flex: 1;
   min-width: 0;
-  font-size: 0.88rem;
+  font-size: calc(0.88 * var(--ed-base));
   font-weight: 500;
   line-height: 1.26;
   overflow: hidden;
@@ -434,7 +449,7 @@ html, body {
 .ed-next-tag {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: calc(0.58 * var(--ed-base));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -444,11 +459,11 @@ html, body {
 .ed-loading-state {
   font-family: var(--ed-font-display);
   font-style: italic;
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--ed-base));
   color: var(--ed-muted);
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
-  padding: 0.9rem 1rem;
+  padding: 0.9em 1em;
   text-align: center;
   background: var(--ed-panel);
 }
@@ -456,13 +471,13 @@ html, body {
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
   background: var(--ed-panel);
-  padding: 0.8rem 0.95rem;
+  padding: 0.8em 0.95em;
 }
 .ed-grid .ed-solix-card,
 .ed-trio-body .ed-solix-card {
   border: none;
   background: transparent;
-  padding: 0.15rem 0 0;
+  padding: 0.15em 0 0;
 }
 /* 11 Grid Layouts */
 .ed-grid {
@@ -475,17 +490,17 @@ html, body {
 .ed-stage[data-variation="firetv"] .ed-grid,
 .ed-stage[data-variation="pergament"] .ed-grid,
 .ed-stage[data-variation="botanik"] .ed-grid {
-  gap: 0.8rem;
-  padding: 0.95rem 1.15rem;
+  gap: 0.8em;
+  padding: 0.95em 1.15em;
   background: transparent;
 }
 .ed-grid .ed-zone {
   background: var(--ed-bg);
-  padding: 0.9rem 1.15rem;
+  padding: 0.9em 1.15em;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 0.45rem;
+  gap: 0.45em;
   min-width: 0;
   min-height: 0;
   overflow: auto;
@@ -563,53 +578,165 @@ html, body {
 .ed-zone-weather { grid-area: weather; }
 .ed-zone-solix { grid-area: solix; }
 .ed-zone-cal { grid-area: cal; }
-.ed-grid .ed-hero-time { font-size: clamp(2.4rem, 4.2vw, 4.1rem); }
-.ed-grid .ed-hero-date { font-size: clamp(1.05rem, 1.55vw, 1.55rem); }
-.ed-grid .ed-temp-val { font-size: clamp(1.95rem, 3vw, 2.9rem); }
-.slot-xs .ed-hero-time { font-size: clamp(2.2rem, 4.2vw, 3.8rem); }
-.slot-s .ed-hero-time { font-size: clamp(2.9rem, 5.6vw, 5.1rem); }
-.slot-l .ed-hero-time { font-size: clamp(4rem, 8.2vw, 7.2rem); }
-.slot-xs .ed-hero-date { font-size: 1.05rem; }
-.slot-l .ed-hero-date { font-size: clamp(1.35rem, 2.2vw, 2.25rem); }
-.slot-xs .ed-temp-val { font-size: 1.85rem; }
-.slot-l .ed-temp-val { font-size: clamp(2.5rem, 3.8vw, 3.75rem); }
+.ed-grid .ed-hero-time { font-size: 3.6em; }
+.ed-grid .ed-hero-date { font-size: 1.4em; }
+.ed-grid .ed-temp-val { font-size: 2.55em; }
+
+/* Automatic Format & Aspect-Ratio Adaptation */
+.ed-stage[data-format="ultrawide"] .ed-split { grid-template-columns: 0.64fr 1.36fr; }
+.ed-stage[data-format="ultrawide"] .ed-trio-body { grid-template-columns: 1.42fr 0.72fr; }
+.ed-stage[data-format="compact"] .ed-split { grid-template-columns: 0.74fr 1.26fr; }
+.ed-stage[data-format="compact"] .ed-trio-body { grid-template-columns: 1.15fr 0.85fr; }
+.ed-stage[data-format="compact"] .ed-grid[data-layout="leiste"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "clock weather" "date solix" "cal cal";
+}
+.ed-stage[data-format="portrait"] .ed-split {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ed-stage[data-format="portrait"] .ed-hero {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85em 1.25em;
+  padding: 1.15em 1.35em;
+  border-right: none;
+  border-bottom: 1px solid var(--ed-faint);
+}
+.ed-stage[data-format="portrait"] .ed-hero-head { flex: 1 1 16em; gap: 0.45em; }
+.ed-stage[data-format="portrait"] .ed-hero-time { font-size: 4.5em; }
+.ed-stage[data-format="portrait"] .ed-hero-weather {
+  flex: 0 1 auto;
+  border-top: none;
+  border-left: 1px solid var(--ed-faint);
+  padding-top: 0;
+  padding-left: 1.2em;
+}
+.ed-stage[data-format="portrait"] .ed-sidebar { padding: 1.15em 1.35em; gap: 0.95em; }
+.ed-stage[data-format="portrait"] .ed-trio-block { padding: 0.85em 1.25em; gap: 0.65em 1.1em; }
+.ed-stage[data-format="portrait"] .ed-trio-date,
+.ed-stage[data-format="portrait"] .ed-trio-weather { border-left: none; padding-left: 0; }
+.ed-stage[data-format="portrait"] .ed-trio-body {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.ed-stage[data-format="portrait"] .ed-grid {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "clock weather" "date date" "cal cal" "solix solix";
+}
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="woche"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "cal cal" "clock weather" "date date" "solix solix";
+}
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="wetter"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "weather clock" "date date" "cal cal" "solix solix";
+}
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="stapel"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "clock" "date" "weather" "cal" "solix";
+}
+.ed-stage[data-format="mobile"] {
+  height: auto;
+  min-height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.ed-stage[data-format="mobile"] .ed-split { grid-template-columns: 1fr; height: auto; min-height: 100%; }
+.ed-stage[data-format="mobile"] .ed-hero {
+  border-right: none;
+  border-bottom: 1px solid var(--ed-faint);
+  padding: 1.25em 1.15em;
+  gap: 0.9em;
+}
+.ed-stage[data-format="mobile"] .ed-hero-time { font-size: 3.8em; }
+.ed-stage[data-format="mobile"] .ed-sidebar { padding: 1.15em 1.15em 2em; overflow: visible; }
+.ed-stage[data-format="mobile"] .ed-trio-stage { height: auto; min-height: 100%; }
+.ed-stage[data-format="mobile"] .ed-trio-block { padding: 0.95em 1.15em; gap: 0.7em 1.1em; }
+.ed-stage[data-format="mobile"] .ed-trio-date,
+.ed-stage[data-format="mobile"] .ed-trio-weather { border-left: none; padding-left: 0; }
+.ed-stage[data-format="mobile"] .ed-trio-body { grid-template-columns: 1fr; height: auto; }
+.ed-stage[data-format="mobile"] .ed-agenda-list.ed-agenda-multi,
+.ed-stage[data-format="mobile"] .ed-day-events.ed-day-events-2col { grid-template-columns: 1fr; }
+.ed-stage[data-format="mobile"] .ed-grid {
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto !important;
+  grid-template-areas: "clock" "date" "weather" "cal" "solix" !important;
+  height: auto;
+}
+
+.slot-xs .ed-hero-time { font-size: 3.4em; }
+.slot-s .ed-hero-time { font-size: 4.4em; }
+.slot-l .ed-hero-time { font-size: 6em; }
+.ed-stage[data-format="portrait"] .slot-xs .ed-hero-time { font-size: 3em; }
+.ed-stage[data-format="portrait"] .slot-s .ed-hero-time { font-size: 3.8em; }
+.ed-stage[data-format="portrait"] .slot-l .ed-hero-time { font-size: 4.8em; }
+.ed-trio-clock.slot-xs .ed-hero-time { font-size: 2.8em; }
+.ed-trio-clock.slot-s .ed-hero-time { font-size: 3.3em; }
+.ed-trio-clock.slot-l .ed-hero-time { font-size: 4.1em; }
+.ed-stage[data-format="mobile"] .ed-trio-clock.slot-l .ed-hero-time { font-size: 3.5em; }
+.ed-grid .slot-xs .ed-hero-time { font-size: 2.8em; }
+.ed-grid .slot-s .ed-hero-time { font-size: 3.2em; }
+.ed-grid .slot-l .ed-hero-time { font-size: 4em; }
+.slot-xs .ed-hero-date { font-size: 1.1em; }
+.slot-s .ed-hero-date { font-size: 1.35em; }
+.slot-l .ed-hero-date { font-size: 1.95em; }
+.slot-xs .ed-temp-val { font-size: 1.95em; }
+.slot-s .ed-temp-val { font-size: 2.35em; }
+.slot-l .ed-temp-val { font-size: 3.25em; }
 [hidden] { display: none !important; }
 
 /* Optimized compact Solix widgets */
-.solix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
-.solix-tile { background: rgba(128, 128, 128, 0.06); border-radius: calc(var(--ed-radius) * 0.75); padding: 0.5rem 0.7rem; }
-.solix-tile-lbl { font-family: var(--font-mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ed-muted); display: flex; align-items: center; gap: 0.35rem; }
-.solix-dot { width: 6px; height: 6px; border-radius: 99px; display: inline-block; }
-.solix-tile b { display: block; font-family: var(--ed-font-display); font-size: 1.35rem; font-weight: 600; margin-top: 0.18rem; font-variant-numeric: tabular-nums; line-height: 1.05; }
-.solix-ring-row { display: flex; gap: 0.9rem; align-items: center; }
-.solix-meters { flex: 1; display: flex; flex-direction: column; gap: 0.38rem; }
-.solix-bar-lbl { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--ed-muted); }
+.solix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45em; }
+.solix-tile { background: rgba(128, 128, 128, 0.06); border-radius: calc(var(--ed-radius) * 0.75); padding: 0.5em 0.7em; }
+.solix-tile-lbl { font-family: var(--font-mono); font-size: calc(0.62 * var(--ed-base)); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ed-muted); display: flex; align-items: center; gap: 0.35em; }
+.solix-dot { width: 0.45em; height: 0.45em; border-radius: 999px; display: inline-block; }
+.solix-tile b { display: block; font-family: var(--ed-font-display); font-size: calc(1.35 * var(--ed-base)); font-weight: 600; margin-top: 0.16em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.solix-ring-row { display: flex; gap: 0.9em; align-items: center; }
+.solix-ring-svg { width: calc(4.9 * var(--ed-base)); height: calc(4.9 * var(--ed-base)); flex-shrink: 0; }
+.solix-meters { flex: 1; display: flex; flex-direction: column; gap: 0.38em; }
+.solix-bar-lbl { display: flex; justify-content: space-between; font-size: calc(0.76 * var(--ed-base)); color: var(--ed-muted); }
 .solix-bar-lbl strong { color: var(--ed-ink); font-variant-numeric: tabular-nums; }
-.solix-bar { height: 6px; border-radius: 99px; background: var(--ed-faint); overflow: hidden; margin-top: 3px; }
-.solix-bar i { display: block; height: 100%; border-radius: 99px; }
-.solix-cols { display: flex; align-items: flex-end; gap: 0.75rem; height: 88px; padding-top: 0.35rem; }
-.solix-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; }
-.solix-shaft { width: 100%; max-width: 42px; border-radius: 6px 6px 2px 2px; min-height: 6px; }
-.solix-kpi { margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px solid var(--ed-faint); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
-.solix-kpi span { display: block; font-size: 0.58rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ed-muted); }
+.solix-bar { height: calc(0.38 * var(--ed-base)); border-radius: 999px; background: var(--ed-faint); overflow: hidden; margin-top: calc(0.2 * var(--ed-base)); }
+.solix-bar i { display: block; height: 100%; border-radius: 999px; }
+.solix-cols { display: flex; align-items: flex-end; gap: 0.75em; height: 5.5em; padding-top: 0.35em; }
+.solix-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2em; }
+.solix-col-val { font-size: calc(0.72 * var(--ed-base)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.solix-col-lbl { font-size: calc(0.68 * var(--ed-base)); color: var(--ed-muted); }
+.solix-col-soc { font-size: calc(1.25 * var(--ed-base)); font-family: var(--ed-font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+.solix-shaft { width: 100%; max-width: 2.65em; border-radius: 0.38em 0.38em 0.12em 0.12em; min-height: 0.38em; }
+.solix-kpi { margin-top: 0.65em; padding-top: 0.55em; border-top: 1px solid var(--ed-faint); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; font-size: calc(0.76 * var(--ed-base)); font-variant-numeric: tabular-nums; }
+.solix-kpi span { display: block; font-size: calc(0.58 * var(--ed-base)); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ed-muted); }
 .solix-kpi strong { font-weight: 600; color: var(--ed-ink); }
-.solix-pv-row { margin-top: 0.45rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
-.solix-pv-lbl { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--ed-muted); font-variant-numeric: tabular-nums; }
-.solix-pv-bar { height: 4px; border-radius: 99px; background: var(--ed-faint); overflow: hidden; margin-top: 2px; }
-.solix-pv-bar i { display: block; height: 100%; border-radius: 99px; background: #E2A322; }
-.flow { display: flex; flex-direction: column; gap: 0.35rem; }
-.flow-top { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.82rem; }
-.flow-top p { color: var(--ed-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; }
-.flow-top b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.solix-pv-row { margin-top: 0.45em; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45em; }
+.solix-pv-lbl { display: flex; justify-content: space-between; font-size: calc(0.68 * var(--ed-base)); color: var(--ed-muted); font-variant-numeric: tabular-nums; }
+.solix-pv-bar { height: calc(0.25 * var(--ed-base)); border-radius: 999px; background: var(--ed-faint); overflow: hidden; margin-top: calc(0.14 * var(--ed-base)); }
+.solix-pv-bar i { display: block; height: 100%; border-radius: 999px; background: #E2A322; }
+.solix-bal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5em; }
+.solix-bal-head b { font-family: var(--ed-font-display); font-size: calc(2 * var(--ed-base)); line-height: 1; font-variant-numeric: tabular-nums; }
+.solix-bal-head span { font-size: calc(0.75 * var(--ed-base)); color: var(--ed-muted); }
+.solix-bal-bar { display: flex; height: calc(0.45 * var(--ed-base)); border-radius: 999px; overflow: hidden; background: var(--ed-faint); margin-top: 0.45em; }
+.solix-bal-foot { display: flex; justify-content: space-between; font-size: calc(0.74 * var(--ed-base)); color: var(--ed-muted); margin-top: 0.35em; font-variant-numeric: tabular-nums; }
+.flow { display: flex; flex-direction: column; gap: 0.35em; }
+.flow-top { display: flex; justify-content: space-between; gap: 0.75em; font-size: calc(0.82 * var(--ed-base)); }
+.flow-top p { color: var(--ed-muted); font-size: calc(0.68 * var(--ed-base)); text-transform: uppercase; letter-spacing: 0.08em; }
+.flow-top b { font-size: calc(1.05 * var(--ed-base)); font-variant-numeric: tabular-nums; }
 .flow-end { text-align: right; }
-.flow-house { width: 100%; max-height: 105px; }
+.flow-house { width: 100%; max-height: 6.5em; }
 .flow-live { stroke-dasharray: 8 6; animation: flow-move 1.6s linear infinite; }
-.flow-extra { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ed-muted); }
+.flow-extra { font-family: var(--font-mono); font-size: calc(0.72 * var(--ed-base)); color: var(--ed-muted); }
 @keyframes flow-move { to { stroke-dashoffset: -28; } }
 </style>
 </head>
 <body>
-<div id="stage" class="ed-stage" data-variation="editorial">
+<div id="stage" class="ed-stage ed-tv-safe" data-variation="editorial" data-format="wide">
   <!-- Unified Trio Block Layout ("trioBlock") -->
   <div id="trioView" class="ed-trio-stage" hidden>
     <header id="trioHeader" class="ed-trio-block">
@@ -964,7 +1091,7 @@ function renderSolixHtml(s, chart) {
     const r = 34;
     const c = 2 * Math.PI * r;
     const off = c * (1 - socNum / 100);
-    const ring = '<svg width="78" height="78" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="var(--ed-faint)" stroke-width="8"></circle><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + C.battery + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"></circle><text x="43" y="45" text-anchor="middle" fill="var(--ed-ink)" font-size="16" font-weight="600">' + esc(s.soc == null ? "–" : socNum + "%") + '</text><text x="43" y="57" text-anchor="middle" fill="var(--ed-muted)" font-size="8">AKKU</text></svg>';
+    const ring = '<svg class="solix-ring-svg" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="var(--ed-faint)" stroke-width="8"></circle><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + C.battery + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"></circle><text x="43" y="45" text-anchor="middle" fill="var(--ed-ink)" font-size="16" font-weight="600">' + esc(s.soc == null ? "–" : socNum + "%") + '</text><text x="43" y="57" text-anchor="middle" fill="var(--ed-muted)" font-size="8">AKKU</text></svg>';
     main = '<div class="solix-ring-row">' + ring + '<div class="solix-meters">'
       + solixBar("Solar", s.solarW, C.solar, peak)
       + solixBar("Haus", s.homeW, C.home, peak)
@@ -974,8 +1101,8 @@ function renderSolixHtml(s, chart) {
     const cols = [["Solar", s.solarW, C.solar], ["Haus", s.homeW, C.home], [gridName(s.gridW), s.gridW, gridColor]];
     main = '<div class="solix-cols">' + cols.map(function (item) {
       const h = item[1] == null ? 8 : Math.max(8, Math.min(100, Math.round(Math.abs(item[1]) / peak * 100)));
-      return '<div class="solix-col"><span style="font-size:0.72rem;font-weight:600">' + esc(watts(item[1])) + '</span><div class="solix-shaft" style="height:' + h + '%;background:' + item[2] + '"></div><span style="font-size:0.68rem;color:var(--ed-muted)">' + esc(item[0]) + '</span></div>';
-    }).join("") + '<div class="solix-col"><b>' + esc(soc) + '</b><span style="font-size:0.68rem;color:var(--ed-muted)">Akku</span></div></div>';
+      return '<div class="solix-col"><span class="solix-col-val">' + esc(watts(item[1])) + '</span><div class="solix-shaft" style="height:' + h + '%;background:' + item[2] + '"></div><span class="solix-col-lbl">' + esc(item[0]) + '</span></div>';
+    }).join("") + '<div class="solix-col"><b class="solix-col-soc">' + esc(soc) + '</b><span class="solix-col-lbl">Akku</span></div></div>';
   } else if (chart === "zeile") {
     main = '<div class="solix-grid" style="grid-template-columns:repeat(4,1fr)">'
       + solixTile("Akku", soc, C.battery) + solixTile("Solar", watts(s.solarW), C.solar)
@@ -985,9 +1112,9 @@ function renderSolixHtml(s, chart) {
     const home = Math.max(0, s.homeW || 0);
     const solar = Math.max(0, s.solarW || 0);
     const cover = home <= 0 ? 0 : Math.min(100, Math.round((Math.min(solar, home) / home) * 100));
-    main = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem"><b style="font-family:var(--ed-font-display);font-size:2rem;line-height:1">' + cover + ' %</b><span style="font-size:0.75rem;color:var(--ed-muted)">Solar deckt Hauslast · Akku ' + esc(soc) + '</span></div>'
-      + '<div style="display:flex;height:7px;border-radius:99px;overflow:hidden;background:var(--ed-faint);margin-top:0.45rem"><i style="width:' + cover + '%;background:' + C.solar + '"></i><i style="width:' + (100 - cover) + '%;background:' + gridColor + '"></i></div>'
-      + '<div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--ed-muted);margin-top:0.35rem"><span>Sonne ' + esc(watts(s.solarW)) + '</span><span>Haus ' + esc(watts(s.homeW)) + '</span><span>' + esc(gridName(s.gridW) + ' ' + watts(s.gridW)) + '</span></div>';
+    main = '<div class="solix-bal-head"><b>' + cover + ' %</b><span>Solar deckt Hauslast · Akku ' + esc(soc) + '</span></div>'
+      + '<div class="solix-bal-bar"><i style="width:' + cover + '%;background:' + C.solar + '"></i><i style="width:' + (100 - cover) + '%;background:' + gridColor + '"></i></div>'
+      + '<div class="solix-bal-foot"><span>Sonne ' + esc(watts(s.solarW)) + '</span><span>Haus ' + esc(watts(s.homeW)) + '</span><span>' + esc(gridName(s.gridW) + ' ' + watts(s.gridW)) + '</span></div>';
   } else {
     main = '<div class="solix-grid">'
       + solixTile("Akku", soc, C.battery) + solixTile("Solar", watts(s.solarW), C.solar)
@@ -1113,10 +1240,13 @@ function renderAgendaHtml(events, wide) {
     return !e.allDay && Date.parse(e.starts) >= Date.now();
   }) || upcoming[0];
 
-  const useMulti = Boolean(wide && order.length >= 2);
-  const useSingle2Col = Boolean(wide && order.length === 1 && groups[order[0]].length >= 4);
+  const fit = currentDisplayFit || computeDisplayFit();
+  const canMulti = Boolean(wide) && fit.format !== "mobile" && (fit.format !== "portrait" || fit.width >= 680);
+  const useMulti = canMulti && order.length >= 2;
+  const use3Col = useMulti && fit.format === "ultrawide" && order.length >= 3;
+  const useSingle2Col = canMulti && order.length === 1 && groups[order[0]].length >= 4;
 
-  return '<div class="ed-agenda-list' + (useMulti ? ' ed-agenda-multi' : '') + '">' + order.map(function (ymd) {
+  return '<div class="ed-agenda-list' + (useMulti ? ' ed-agenda-multi' : '') + (use3Col ? ' ed-agenda-3col' : '') + '">' + order.map(function (ymd) {
     const d = new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
     const dayName = ymd === today ? "Heute" : ymd === tomorrow ? "Morgen" : (weekdays[d.getDay()] || ymd);
     const fullDate = pad(d.getDate()) + ". " + (monthsShort[d.getMonth()] || "");
@@ -1298,7 +1428,9 @@ function apply(rawInput, fromRemote) {
   document.getElementById("gridWeather").innerHTML = weatherHtml;
   document.getElementById("trioWeather").innerHTML = renderWeatherHtml(data.weather, state.city, true);
 
-  const wideGrid = ["leiste", "buehne", "woche", "notiz", "rahmen"].indexOf(layout) >= 0;
+  syncDisplayFit(false);
+  const fit = currentDisplayFit || computeDisplayFit();
+  const wideGrid = ["leiste", "buehne", "woche", "notiz", "rahmen"].indexOf(layout) >= 0 || fit.format === "portrait";
   document.getElementById("splitAgenda").innerHTML = renderAgendaHtml(data.events, true);
   document.getElementById("trioAgenda").innerHTML = renderAgendaHtml(data.events, true);
   document.getElementById("gridAgenda").innerHTML = renderAgendaHtml(data.events, wideGrid);
@@ -1787,6 +1919,65 @@ function pollSolixFallback() {
       solixFetchInFlight = false;
     });
 }
+
+let currentDisplayFit = null;
+
+function clampNum(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function computeDisplayFit(widthOverride, heightOverride) {
+  const rawW = widthOverride || window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || (window.screen && window.screen.width) || 1280;
+  const rawH = heightOverride || window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || (window.screen && window.screen.height) || 720;
+  const w = rawW > 0 ? rawW : 1280;
+  const h = rawH > 0 ? rawH : 720;
+  const ratio = w / h;
+  let format = "wide";
+  let scale = 1;
+  if (w <= 640 && !(ratio >= 1.35 && h <= 460)) {
+    format = "mobile";
+    scale = clampNum(w / 400, 0.85, 1.05);
+  } else if (ratio < 0.98) {
+    format = "portrait";
+    scale = clampNum(Math.min(w / 720, h / 1280), 0.72, 1.85);
+  } else {
+    if (ratio < 1.48) format = "compact";
+    else if (ratio >= 2.15) format = "ultrawide";
+    else format = "wide";
+    scale = clampNum(Math.min(w / 1280, h / 720), 0.58, 2.2);
+  }
+  const roundedScale = Math.round(scale * 1000) / 1000;
+  const basePx = Math.round(16 * roundedScale * 100) / 100;
+  return { format: format, scale: roundedScale, basePx: basePx, width: Math.round(w), height: Math.round(h) };
+}
+
+function syncDisplayFit(rerender) {
+  const fit = computeDisplayFit();
+  const prevFormat = currentDisplayFit ? currentDisplayFit.format : "";
+  currentDisplayFit = fit;
+  const stage = document.getElementById("stage");
+  if (stage) {
+    stage.dataset.format = fit.format;
+    stage.style.setProperty("--ed-scale", String(fit.scale));
+    stage.style.setProperty("--ed-base", fit.basePx + "px");
+    stage.style.fontSize = fit.basePx + "px";
+  }
+  if (rerender && prevFormat && prevFormat !== fit.format && window.__last) {
+    window.__stamp = "";
+    apply(window.__last, false);
+  }
+  return fit;
+}
+
+window.addEventListener("resize", function () { syncDisplayFit(true); });
+window.addEventListener("orientationchange", function () {
+  syncDisplayFit(true);
+  window.setTimeout(function () { syncDisplayFit(true); }, 250);
+});
+if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+  window.visualViewport.addEventListener("resize", function () { syncDisplayFit(true); });
+}
+syncDisplayFit(false);
 
 let booted = false;
 try {

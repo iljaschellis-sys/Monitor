@@ -1,7 +1,7 @@
 import { CalendarDays, Clock3, CloudSun, SunMedium } from "lucide-react";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { mergeAgenda, manualToLive } from "@/lib/agenda";
 import {
   DEFAULT_PREFS,
@@ -12,6 +12,7 @@ import {
   type Tools,
 } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
+import { computeDisplayFit, type DisplayFit, type DisplayFormat } from "@/lib/display-fit";
 import {
   addDaysYmd,
   eventSortKey,
@@ -43,6 +44,57 @@ function useNow(anchor: string, ms = 1000) {
   return now;
 }
 
+function useStageFit(
+  ref: React.RefObject<HTMLDivElement | null>,
+  embedded?: boolean,
+): DisplayFit {
+  const [fit, setFit] = useState<DisplayFit>(() =>
+    computeDisplayFit(1280, 720, { embedded }),
+  );
+
+  useEffect(() => {
+    if (embedded) {
+      setFit(computeDisplayFit(1280, 720, { embedded: true }));
+      return;
+    }
+
+    const update = () => {
+      const el = ref.current;
+      const w = el && el.clientWidth > 0 ? el.clientWidth : window.innerWidth;
+      const h = window.innerHeight > 0 ? window.innerHeight : el?.clientHeight || 720;
+      const next = computeDisplayFit(w, h);
+      setFit((prev) =>
+        prev.format === next.format &&
+        prev.basePx === next.basePx &&
+        prev.width === next.width &&
+        prev.height === next.height
+          ? prev
+          : next,
+      );
+    };
+
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    window.visualViewport?.addEventListener("resize", update);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && ref.current) {
+      ro = new ResizeObserver(update);
+      ro.observe(ref.current);
+    }
+
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+      window.visualViewport?.removeEventListener("resize", update);
+      ro?.disconnect();
+    };
+  }, [ref, embedded]);
+
+  return fit;
+}
+
 export function MonitorView({
   herd,
   embedded,
@@ -56,6 +108,8 @@ export function MonitorView({
   locked?: boolean;
   quiet?: boolean;
 }) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const fit = useStageFit(stageRef, embedded);
   const snap = herd.snap;
   const board = snap?.board;
   const prefs = board?.prefs ?? DEFAULT_PREFS;
@@ -74,7 +128,18 @@ export function MonitorView({
   const slide = useSlide(slides, look?.slideSeconds ?? 30);
 
   if (!board) {
-    return <div className="ed-stage min-h-full" />;
+    return (
+      <div
+        ref={stageRef}
+        className="ed-stage min-h-full"
+        data-format={fit.format}
+        style={{
+          ["--ed-scale" as string]: String(fit.scale),
+          ["--ed-base" as string]: `${fit.basePx}px`,
+          fontSize: `${fit.basePx}px`,
+        }}
+      />
+    );
   }
 
   const zone = zonedParts(tz, now);
@@ -118,25 +183,38 @@ export function MonitorView({
   const stageClass = cn(
     "ed-stage",
     locked
-      ? "fixed inset-0 z-10 overflow-hidden"
+      ? "fixed inset-0 z-10 overflow-hidden ed-tv-safe"
       : embedded
         ? "ed-stage-embedded h-full w-full overflow-hidden"
-        : "relative min-h-dvh w-full overflow-y-auto lg:h-dvh lg:overflow-hidden",
+        : fit.format === "mobile"
+          ? "relative min-h-dvh w-full overflow-y-auto"
+          : "relative h-dvh w-full overflow-hidden",
     isDarkOverride && "ed-dark",
     Boolean(photo) && "ed-has-photo",
   );
 
-  const stageStyle = photo
-    ? {
-        backgroundImage: `linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("${photo}")`,
-      }
-    : undefined;
+  const stageStyle: CSSProperties = {
+    ["--ed-scale" as string]: String(fit.scale),
+    ["--ed-base" as string]: `${fit.basePx}px`,
+    fontSize: `${fit.basePx}px`,
+    ...(photo
+      ? {
+          backgroundImage: `linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("${photo}")`,
+        }
+      : {}),
+  };
 
   if (trioBlock) {
     const showTrioHeader = tools.clock || tools.date || tools.weather;
     const singleBody = !(tools.calendar && tools.solix);
     return (
-      <div className={stageClass} data-variation={variation} style={stageStyle}>
+      <div
+        ref={stageRef}
+        className={stageClass}
+        data-variation={variation}
+        data-format={fit.format}
+        style={stageStyle}
+      >
         {locked ? <SilkAwake /> : null}
         <div className="ed-trio-stage">
           {showTrioHeader ? (
@@ -181,7 +259,7 @@ export function MonitorView({
             {tools.calendar ? (
               <section className={cn("ed-zone ed-zone-cal", sizeOf("calendar"))}>
                 <div className="ed-meta-label">
-                  <CalendarDays className="size-3" />
+                  <CalendarDays className="h-[1.05em] w-[1.05em] shrink-0" />
                   Kommende Termine
                 </div>
                 {agenda.length === 0 ? (
@@ -195,6 +273,8 @@ export function MonitorView({
                     now={now}
                     hour12={hour12}
                     wide
+                    formatName={fit.format}
+                    stageWidth={fit.width}
                   />
                 )}
               </section>
@@ -203,7 +283,7 @@ export function MonitorView({
             {tools.solix ? (
               <section className={cn("ed-zone ed-zone-solix", sizeOf("solix"))}>
                 <div className="ed-meta-label">
-                  <SunMedium className="size-3" />
+                  <SunMedium className="h-[1.05em] w-[1.05em] shrink-0" />
                   Energie · Solix
                 </div>
                 {!herd.solix?.ok ? (
@@ -229,7 +309,13 @@ export function MonitorView({
 
   if (stageLayout === "spalte") {
     return (
-      <div className={stageClass} data-variation={variation} style={stageStyle}>
+      <div
+        ref={stageRef}
+        className={stageClass}
+        data-variation={variation}
+        data-format={fit.format}
+        style={stageStyle}
+      >
         {locked ? <SilkAwake /> : null}
         <div className="ed-split">
           <main
@@ -238,7 +324,7 @@ export function MonitorView({
           >
             <div className="ed-hero-head">
               <div className="ed-meta-label">
-                <Clock3 className="size-3" />
+                <Clock3 className="h-[1.05em] w-[1.05em] shrink-0" />
                 {board.city || "Küche"} · Küchenmonitor
               </div>
 
@@ -265,7 +351,7 @@ export function MonitorView({
             {tools.weather ? (
               <section className={cn("ed-hero-weather", sizeOf("weather"))}>
                 <div className="ed-meta-label">
-                  <CloudSun className="size-3" />
+                  <CloudSun className="h-[1.05em] w-[1.05em] shrink-0" />
                   Wetter
                 </div>
                 <EditorialWeather weather={herd.weather} city={board.city} />
@@ -286,7 +372,7 @@ export function MonitorView({
             {tools.calendar ? (
               <section className={cn("ed-sidebar-block ed-sidebar-cal", sizeOf("calendar"))}>
                 <div className="ed-meta-label">
-                  <CalendarDays className="size-3" />
+                  <CalendarDays className="h-[1.05em] w-[1.05em] shrink-0" />
                   Kommende Termine
                 </div>
                 {agenda.length === 0 ? (
@@ -300,6 +386,8 @@ export function MonitorView({
                     now={now}
                     hour12={hour12}
                     wide
+                    formatName={fit.format}
+                    stageWidth={fit.width}
                   />
                 )}
               </section>
@@ -308,7 +396,7 @@ export function MonitorView({
             {tools.solix ? (
               <section className={cn("ed-sidebar-block ed-sidebar-solix", sizeOf("solix"))}>
                 <div className="ed-meta-label">
-                  <SunMedium className="size-3" />
+                  <SunMedium className="h-[1.05em] w-[1.05em] shrink-0" />
                   Energie · Solix
                 </div>
                 {!herd.solix?.ok ? (
@@ -335,13 +423,19 @@ export function MonitorView({
   const wideCal = ["leiste", "buehne", "woche", "notiz", "rahmen"].includes(stageLayout);
 
   return (
-    <div className={stageClass} data-variation={variation} style={stageStyle}>
+    <div
+      ref={stageRef}
+      className={stageClass}
+      data-variation={variation}
+      data-format={fit.format}
+      style={stageStyle}
+    >
       {locked ? <SilkAwake /> : null}
       <div className="ed-grid" data-layout={stageLayout}>
         {tools.clock ? (
           <section className={cn("ed-zone ed-zone-clock", sizeOf("clock"))}>
             <div className="ed-meta-label">
-              <Clock3 className="size-3" />
+              <Clock3 className="h-[1.05em] w-[1.05em] shrink-0" />
               Uhrzeit
             </div>
             <LiveClock
@@ -356,7 +450,7 @@ export function MonitorView({
         {tools.date ? (
           <section className={cn("ed-zone ed-zone-date", sizeOf("date"))}>
             <div className="ed-meta-label">
-              <CalendarDays className="size-3" />
+              <CalendarDays className="h-[1.05em] w-[1.05em] shrink-0" />
               Datum
             </div>
             <p className="ed-hero-date" suppressHydrationWarning>
@@ -368,7 +462,7 @@ export function MonitorView({
         {tools.weather ? (
           <section className={cn("ed-zone ed-zone-weather", sizeOf("weather"))}>
             <div className="ed-meta-label">
-              <CloudSun className="size-3" />
+              <CloudSun className="h-[1.05em] w-[1.05em] shrink-0" />
               Wetter
             </div>
             <EditorialWeather weather={herd.weather} city={board.city} />
@@ -378,7 +472,7 @@ export function MonitorView({
         {tools.solix ? (
           <section className={cn("ed-zone ed-zone-solix", sizeOf("solix"))}>
             <div className="ed-meta-label">
-              <SunMedium className="size-3" />
+              <SunMedium className="h-[1.05em] w-[1.05em] shrink-0" />
               Solix
             </div>
             {!herd.solix?.ok ? (
@@ -396,7 +490,7 @@ export function MonitorView({
         {tools.calendar ? (
           <section className={cn("ed-zone ed-zone-cal", sizeOf("calendar"))}>
             <div className="ed-meta-label">
-              <CalendarDays className="size-3" />
+              <CalendarDays className="h-[1.05em] w-[1.05em] shrink-0" />
               Kalender
             </div>
             {agenda.length === 0 ? (
@@ -409,7 +503,9 @@ export function MonitorView({
                 timeZone={tz}
                 now={now}
                 hour12={hour12}
-                wide={wideCal}
+                wide={wideCal || fit.format === "portrait"}
+                formatName={fit.format}
+                stageWidth={fit.width}
               />
             )}
           </section>
@@ -499,12 +595,16 @@ function EditorialAgenda({
   now,
   hour12,
   wide,
+  formatName,
+  stageWidth,
 }: {
   events: LiveEvent[];
   timeZone: string;
   now: Date;
   hour12: boolean;
   wide?: boolean;
+  formatName?: DisplayFormat;
+  stageWidth?: number;
 }) {
   const today = zonedParts(timeZone, now).ymd;
   const tomorrow = addDaysYmd(today, 1);
@@ -547,11 +647,24 @@ function EditorialAgenda({
     }) ?? upcoming[0];
 
   const orderedDays = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const useMultiDayCols = Boolean(wide && orderedDays.length >= 2);
-  const useSingleDayCols = Boolean(wide && orderedDays.length === 1 && orderedDays[0][1].length >= 4);
+  const canMultiCol =
+    Boolean(wide) &&
+    formatName !== "mobile" &&
+    (formatName !== "portrait" || (stageWidth ?? 0) >= 680);
+  const useMultiDayCols = canMultiCol && orderedDays.length >= 2;
+  const useThreeCols =
+    useMultiDayCols && formatName === "ultrawide" && orderedDays.length >= 3;
+  const useSingleDayCols =
+    canMultiCol && orderedDays.length === 1 && orderedDays[0][1].length >= 4;
 
   return (
-    <div className={cn("ed-agenda-list", useMultiDayCols && "ed-agenda-multi")}>
+    <div
+      className={cn(
+        "ed-agenda-list",
+        useMultiDayCols && "ed-agenda-multi",
+        useThreeCols && "ed-agenda-3col",
+      )}
+    >
       {orderedDays.map(([ymd, items]) => {
         const date = new Date(
           Number(ymd.slice(0, 4)),

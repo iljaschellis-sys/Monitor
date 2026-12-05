@@ -121,6 +121,8 @@
    Monitor Design Variations
    ========================================== */
 .ed-stage {
+  --ed-scale: 1;
+  --ed-base: 16px;
   --ed-bg: #fdfcf9;
   --ed-bg-image: none;
   --ed-sidebar: #f6f4ef;
@@ -134,7 +136,7 @@
   --ed-next-row: rgba(184, 55, 40, 0.08);
   --ed-font-display: "Cormorant Garamond", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 0.25rem;
+  --ed-radius: 0.25em;
   --ed-time-weight: 500;
   --ed-time-italic: normal;
 
@@ -144,6 +146,7 @@
   --herd-accent: var(--ed-accent);
   --herd-line: var(--ed-faint);
 
+  font-size: var(--ed-base);
   background-color: var(--ed-bg);
   background-image: var(--ed-bg-image);
   background-size: cover;
@@ -151,6 +154,13 @@
   color: var(--ed-ink);
   font-family: var(--ed-font-body);
   box-sizing: border-box;
+}
+
+.ed-stage.ed-tv-safe {
+  padding: max(0.32em, env(safe-area-inset-top))
+    max(0.45em, env(safe-area-inset-right))
+    max(0.32em, env(safe-area-inset-bottom))
+    max(0.45em, env(safe-area-inset-left));
 }
 
 .ed-stage[data-variation="firetv"] {
@@ -167,7 +177,7 @@
   --ed-next-row: rgba(231, 161, 90, 0.16);
   --ed-font-display: "Fraunces", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 0.75rem;
+  --ed-radius: 0.75em;
   --ed-time-weight: 600;
 }
 
@@ -185,7 +195,7 @@
   --ed-next-row: rgba(194, 81, 40, 0.11);
   --ed-font-display: "Fraunces", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 0.9rem;
+  --ed-radius: 0.9em;
   --ed-time-weight: 600;
   --ed-time-italic: italic;
 }
@@ -204,7 +214,7 @@
   --ed-next-row: rgba(29, 78, 216, 0.09);
   --ed-font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 0.45rem;
+  --ed-radius: 0.45em;
   --ed-time-weight: 600;
 }
 
@@ -222,7 +232,7 @@
   --ed-next-row: rgba(132, 204, 150, 0.16);
   --ed-font-display: "Cormorant Garamond", Georgia, serif;
   --ed-font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --ed-radius: 0.5rem;
+  --ed-radius: 0.5em;
   --ed-time-weight: 500;
 }
 
@@ -241,19 +251,19 @@
 
 .ed-meta-label {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: calc(0.66 * var(--ed-base));
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--ed-muted);
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: calc(0.45 * var(--ed-base));
   flex-shrink: 0;
 }
 
 .ed-hero-time {
   font-family: var(--ed-font-display);
-  font-size: clamp(3.6rem, 7.6vw, 6.8rem);
+  font-size: 5.5em;
   font-weight: var(--ed-time-weight);
   font-style: var(--ed-time-italic);
   line-height: 0.88;
@@ -277,7 +287,7 @@
 
 .ed-hero-date {
   font-family: var(--ed-font-display);
-  font-size: clamp(1.2rem, 1.95vw, 1.9rem);
+  font-size: 1.65em;
   font-weight: 600;
   line-height: 1.12;
   margin: 0;
@@ -295,11 +305,11 @@
 }
 
 .ed-hero {
-  padding: clamp(1.25rem, 2.6vw, 2.25rem);
+  padding: 1.85em 2em;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1.2em;
   border-right: 1px solid var(--ed-faint);
   min-width: 0;
   min-height: 0;
@@ -308,7 +318,8 @@
 .ed-hero-head {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.75em;
+  min-width: 0;
 }
 
 .ed-hero-time-wrap {
@@ -319,18 +330,19 @@
 
 .ed-hero-weather {
   border-top: 1px solid var(--ed-faint);
-  padding-top: 1rem;
+  padding-top: 1em;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
+  min-width: 0;
 }
 
 .ed-sidebar {
   background: var(--ed-sidebar);
-  padding: clamp(1.15rem, 2.4vw, 2rem);
+  padding: 1.6em 1.8em;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1em;
   overflow: hidden;
   min-width: 0;
   min-height: 0;
@@ -339,7 +351,7 @@
 .ed-sidebar-block {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
   min-width: 0;
   min-height: 0;
 }
@@ -347,7 +359,7 @@
 .ed-sidebar-cal {
   flex: 1 1 0%;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding-right: 0.25em;
 }
 
 .ed-sidebar-solix {
@@ -369,8 +381,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  padding: 0.85rem 1.5rem;
+  gap: 0.75em 1.5em;
+  padding: 0.85em 1.5em;
   border-bottom: 1px solid var(--ed-faint);
   background: var(--ed-bg);
 }
@@ -378,7 +390,7 @@
 .ed-stage[data-variation="firetv"] .ed-trio-block,
 .ed-stage[data-variation="pergament"] .ed-trio-block,
 .ed-stage[data-variation="botanik"] .ed-trio-block {
-  margin: 0.9rem 1.15rem 0;
+  margin: 0.9em 1.15em 0;
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
   background: var(--ed-sidebar);
@@ -394,34 +406,34 @@
 }
 
 .ed-trio-clock .ed-hero-time {
-  font-size: clamp(2.5rem, 4.4vw, 4.1rem);
+  font-size: 3.7em;
   line-height: 0.88;
 }
 
 .ed-trio-date {
-  flex: 1 1 14rem;
+  flex: 1 1 14em;
   border-left: 1px solid var(--ed-faint);
-  padding-left: 1.35rem;
+  padding-left: 1.35em;
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.22em;
 }
 
 .ed-trio-date .ed-hero-date {
-  font-size: clamp(1.15rem, 1.8vw, 1.65rem);
+  font-size: 1.55em;
 }
 
 .ed-trio-weather {
   border-left: 1px solid var(--ed-faint);
-  padding-left: 1.35rem;
+  padding-left: 1.35em;
 }
 
 .ed-trio-weather .ed-temp-val {
-  font-size: clamp(2rem, 3vw, 2.8rem);
+  font-size: 2.55em;
 }
 
 .ed-trio-weather .ed-weather-details {
-  font-size: 0.8rem;
+  font-size: calc(0.8 * var(--ed-base));
   line-height: 1.38;
 }
 
@@ -441,17 +453,17 @@
 .ed-stage[data-variation="firetv"] .ed-trio-body,
 .ed-stage[data-variation="pergament"] .ed-trio-body,
 .ed-stage[data-variation="botanik"] .ed-trio-body {
-  gap: 0.9rem;
-  padding: 0.9rem 1.15rem 1.1rem;
+  gap: 0.9em;
+  padding: 0.9em 1.15em 1.1em;
   background: transparent;
 }
 
 .ed-trio-body .ed-zone {
   background: var(--ed-bg);
-  padding: 1rem 1.35rem;
+  padding: 1em 1.35em;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -484,29 +496,29 @@
 .ed-weather-widget {
   display: flex;
   align-items: center;
-  gap: 0.95rem;
+  gap: 0.95em;
 }
 
 .ed-temp-val {
   font-family: var(--ed-font-display);
-  font-size: clamp(2.15rem, 3.4vw, 3.35rem);
+  font-size: 2.75em;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.14em;
   flex-shrink: 0;
 }
 
 .ed-wmark {
-  width: 1.55rem;
-  height: 1.55rem;
+  width: calc(1.55 * var(--ed-base));
+  height: calc(1.55 * var(--ed-base));
   color: var(--ed-accent);
 }
 
 .ed-weather-details {
-  font-size: 0.84rem;
+  font-size: calc(0.84 * var(--ed-base));
   color: var(--ed-muted);
   line-height: 1.44;
   min-width: 0;
@@ -523,19 +535,23 @@
 .ed-agenda-list {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.55em;
 }
 
 .ed-agenda-list.ed-agenda-multi {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem 1.2rem;
+  gap: 0.7em 1.2em;
   align-items: start;
+}
+
+.ed-agenda-list.ed-agenda-multi.ed-agenda-3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ed-agenda-day {
   border-top: 1px solid var(--ed-faint);
-  padding-top: 0.45rem;
+  padding-top: 0.45em;
   min-width: 0;
 }
 
@@ -544,7 +560,8 @@
   padding-top: 0;
 }
 
-.ed-agenda-multi > .ed-agenda-day:nth-child(-n + 2) {
+.ed-agenda-multi:not(.ed-agenda-3col) > .ed-agenda-day:nth-child(-n + 2),
+.ed-agenda-multi.ed-agenda-3col > .ed-agenda-day:nth-child(-n + 3) {
   border-top: none;
   padding-top: 0;
 }
@@ -553,13 +570,13 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.3rem;
+  gap: 0.5em;
+  margin-bottom: 0.3em;
 }
 
 .ed-day-title h3 {
   font-family: var(--ed-font-display);
-  font-size: 1.25rem;
+  font-size: calc(1.25 * var(--ed-base));
   font-style: italic;
   font-weight: 600;
   line-height: 1.05;
@@ -569,19 +586,19 @@
 .ed-day-events {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.14rem;
+  gap: 0.14em;
 }
 
 .ed-day-events.ed-day-events-2col {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.2rem 1rem;
+  gap: 0.2em 1em;
 }
 
 .ed-event-row {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.32rem 0.4rem;
+  gap: calc(0.55 * var(--ed-base));
+  padding: calc(0.32 * var(--ed-base)) calc(0.4 * var(--ed-base));
   border-bottom: 1px solid var(--ed-faint);
   border-radius: calc(var(--ed-radius) * 0.55);
   transition: background-color 150ms ease;
@@ -593,8 +610,8 @@
 .ed-stage[data-variation="botanik"] .ed-event-row {
   background: var(--ed-panel);
   border-bottom: none;
-  padding: 0.34rem 0.55rem;
-  margin-bottom: 0.12rem;
+  padding: calc(0.34 * var(--ed-base)) calc(0.55 * var(--ed-base));
+  margin-bottom: calc(0.12 * var(--ed-base));
 }
 
 .ed-event-row-next {
@@ -604,10 +621,10 @@
 
 .ed-event-time {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--ed-base));
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-  min-width: 3.4rem;
+  min-width: calc(3.4 * var(--ed-base));
   color: var(--ed-muted);
 }
 
@@ -619,7 +636,7 @@
 .ed-event-name {
   flex: 1;
   min-width: 0;
-  font-size: 0.88rem;
+  font-size: calc(0.88 * var(--ed-base));
   font-weight: 500;
   line-height: 1.26;
   overflow: hidden;
@@ -634,7 +651,7 @@
 .ed-next-tag {
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: calc(0.58 * var(--ed-base));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -645,11 +662,11 @@
 .ed-loading-state {
   font-family: var(--ed-font-display);
   font-style: italic;
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--ed-base));
   color: var(--ed-muted);
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
-  padding: 0.9rem 1rem;
+  padding: 0.9em 1em;
   text-align: center;
   background: var(--ed-panel);
 }
@@ -658,14 +675,14 @@
   border: 1px solid var(--ed-faint);
   border-radius: var(--ed-radius);
   background: var(--ed-panel);
-  padding: 0.8rem 0.95rem;
+  padding: 0.8em 0.95em;
 }
 
 .ed-grid .ed-solix-card,
 .ed-trio-body .ed-solix-card {
   border: none;
   background: transparent;
-  padding: 0.15rem 0 0;
+  padding: 0.15em 0 0;
 }
 
 /* ==========================================
@@ -682,18 +699,18 @@
 .ed-stage[data-variation="firetv"] .ed-grid,
 .ed-stage[data-variation="pergament"] .ed-grid,
 .ed-stage[data-variation="botanik"] .ed-grid {
-  gap: 0.8rem;
-  padding: 0.95rem 1.15rem;
+  gap: 0.8em;
+  padding: 0.95em 1.15em;
   background: transparent;
 }
 
 .ed-grid .ed-zone {
   background: var(--ed-bg);
-  padding: 0.9rem 1.15rem;
+  padding: 0.9em 1.15em;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 0.45rem;
+  gap: 0.45em;
   min-width: 0;
   min-height: 0;
   overflow: auto;
@@ -816,112 +833,262 @@
 .ed-zone-cal { grid-area: cal; }
 
 .ed-grid .ed-hero-time {
-  font-size: clamp(2.4rem, 4.2vw, 4.1rem);
+  font-size: 3.6em;
 }
 
 .ed-grid .ed-hero-date {
-  font-size: clamp(1.05rem, 1.55vw, 1.55rem);
+  font-size: 1.4em;
 }
 
 .ed-grid .ed-temp-val {
-  font-size: clamp(1.95rem, 3vw, 2.9rem);
+  font-size: 2.55em;
 }
 
-@media (max-width: 900px) {
-  .ed-stage:not(.ed-stage-embedded) .ed-split {
-    grid-template-columns: 1fr;
-    height: auto;
-    min-height: 100%;
-  }
+/* ==========================================
+   Automatic Format & Aspect-Ratio Adaptation
+   ========================================== */
+.ed-stage[data-format="ultrawide"] .ed-split {
+  grid-template-columns: 0.64fr 1.36fr;
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-hero {
-    border-right: none;
-    border-bottom: 1px solid var(--ed-faint);
-    padding: 1.5rem 1.25rem;
-    gap: 1rem;
-  }
+.ed-stage[data-format="ultrawide"] .ed-trio-body {
+  grid-template-columns: 1.42fr 0.72fr;
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-sidebar {
-    padding: 1.25rem 1.25rem 4.5rem;
-    overflow: visible;
-  }
+.ed-stage[data-format="compact"] .ed-split {
+  grid-template-columns: 0.74fr 1.26fr;
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-trio-block {
-    padding: 1rem 1.25rem;
-    gap: 0.75rem 1.25rem;
-  }
+.ed-stage[data-format="compact"] .ed-trio-body {
+  grid-template-columns: 1.15fr 0.85fr;
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-trio-date,
-  .ed-stage:not(.ed-stage-embedded) .ed-trio-weather {
-    border-left: none;
-    padding-left: 0;
-  }
+.ed-stage[data-format="compact"] .ed-grid[data-layout="leiste"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "clock weather"
+    "date solix"
+    "cal cal";
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-trio-body {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
+.ed-stage[data-format="portrait"] .ed-split {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-agenda-list.ed-agenda-multi,
-  .ed-stage:not(.ed-stage-embedded) .ed-day-events.ed-day-events-2col {
-    grid-template-columns: 1fr;
-  }
+.ed-stage[data-format="portrait"] .ed-hero {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85em 1.25em;
+  padding: 1.15em 1.35em;
+  border-right: none;
+  border-bottom: 1px solid var(--ed-faint);
+}
 
-  .ed-stage:not(.ed-stage-embedded) .ed-grid {
-    grid-template-columns: 1fr !important;
-    grid-template-rows: auto !important;
-    grid-template-areas:
-      "clock"
-      "date"
-      "weather"
-      "cal"
-      "solix" !important;
-    height: auto;
-    padding-bottom: 4.5rem;
-  }
+.ed-stage[data-format="portrait"] .ed-hero-head {
+  flex: 1 1 16em;
+  gap: 0.45em;
+}
+
+.ed-stage[data-format="portrait"] .ed-hero-time {
+  font-size: 4.5em;
+}
+
+.ed-stage[data-format="portrait"] .ed-hero-weather {
+  flex: 0 1 auto;
+  border-top: none;
+  border-left: 1px solid var(--ed-faint);
+  padding-top: 0;
+  padding-left: 1.2em;
+}
+
+.ed-stage[data-format="portrait"] .ed-sidebar {
+  padding: 1.15em 1.35em;
+  gap: 0.95em;
+}
+
+.ed-stage[data-format="portrait"] .ed-trio-block {
+  padding: 0.85em 1.25em;
+  gap: 0.65em 1.1em;
+}
+
+.ed-stage[data-format="portrait"] .ed-trio-date,
+.ed-stage[data-format="portrait"] .ed-trio-weather {
+  border-left: none;
+  padding-left: 0;
+}
+
+.ed-stage[data-format="portrait"] .ed-trio-body {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ed-stage[data-format="portrait"] .ed-grid {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "clock weather"
+    "date date"
+    "cal cal"
+    "solix solix";
+}
+
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="woche"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-areas:
+    "cal cal"
+    "clock weather"
+    "date date"
+    "solix solix";
+}
+
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="wetter"] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "weather clock"
+    "date date"
+    "cal cal"
+    "solix solix";
+}
+
+.ed-stage[data-format="portrait"] .ed-grid[data-layout="stapel"] {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "clock"
+    "date"
+    "weather"
+    "cal"
+    "solix";
+}
+
+.ed-stage[data-format="mobile"] .ed-split {
+  grid-template-columns: 1fr;
+  height: auto;
+  min-height: 100%;
+}
+
+.ed-stage[data-format="mobile"] .ed-hero {
+  border-right: none;
+  border-bottom: 1px solid var(--ed-faint);
+  padding: 1.25em 1.15em;
+  gap: 0.9em;
+}
+
+.ed-stage[data-format="mobile"] .ed-hero-time {
+  font-size: 3.8em;
+}
+
+.ed-stage[data-format="mobile"] .ed-sidebar {
+  padding: 1.15em 1.15em 4.5em;
+  overflow: visible;
+}
+
+.ed-stage[data-format="mobile"] .ed-trio-stage {
+  height: auto;
+  min-height: 100%;
+}
+
+.ed-stage[data-format="mobile"] .ed-trio-block {
+  padding: 0.95em 1.15em;
+  gap: 0.7em 1.1em;
+}
+
+.ed-stage[data-format="mobile"] .ed-trio-date,
+.ed-stage[data-format="mobile"] .ed-trio-weather {
+  border-left: none;
+  padding-left: 0;
+}
+
+.ed-stage[data-format="mobile"] .ed-trio-body {
+  grid-template-columns: 1fr;
+  height: auto;
+  padding-bottom: 4.5em;
+}
+
+.ed-stage[data-format="mobile"] .ed-agenda-list.ed-agenda-multi,
+.ed-stage[data-format="mobile"] .ed-day-events.ed-day-events-2col {
+  grid-template-columns: 1fr;
+}
+
+.ed-stage[data-format="mobile"] .ed-grid {
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto !important;
+  grid-template-areas:
+    "clock"
+    "date"
+    "weather"
+    "cal"
+    "solix" !important;
+  height: auto;
+  padding-bottom: 4.5em;
+}
+
+.ed-stage-embedded {
+  --ed-scale: 1;
+  --ed-base: 16px;
+  font-size: 16px;
 }
 
 .ed-stage-embedded .ed-hero {
-  padding: 2rem 2.25rem;
+  padding: 2em 2.25em;
 }
 
 .ed-stage-embedded .ed-hero-time {
-  font-size: 5.5rem;
+  font-size: 5.5em;
 }
 
 .ed-stage-embedded .ed-hero-date {
-  font-size: 1.65rem;
+  font-size: 1.65em;
 }
 
 .ed-stage-embedded .ed-sidebar {
-  padding: 1.65rem 1.85rem;
-  gap: 1.15rem;
+  padding: 1.65em 1.85em;
+  gap: 1.15em;
 }
 
 .ed-stage-embedded .ed-temp-val {
-  font-size: 2.75rem;
+  font-size: 2.75em;
 }
 
 .ed-stage-embedded .ed-grid .ed-hero-time {
-  font-size: 3.6rem;
+  font-size: 3.6em;
 }
 
 .ed-stage-embedded .ed-trio-clock .ed-hero-time {
-  font-size: 3.7rem;
+  font-size: 3.7em;
 }
 
-.slot-xs .ed-hero-time { font-size: clamp(2.2rem, 4.2vw, 3.8rem); }
-.slot-s .ed-hero-time { font-size: clamp(2.9rem, 5.6vw, 5.1rem); }
-.slot-l .ed-hero-time { font-size: clamp(4rem, 8.2vw, 7.2rem); }
+.slot-xs .ed-hero-time { font-size: 3.4em; }
+.slot-s .ed-hero-time { font-size: 4.4em; }
+.slot-l .ed-hero-time { font-size: 6em; }
 
-.ed-stage-embedded .slot-xs .ed-hero-time { font-size: 3.4rem; }
-.ed-stage-embedded .slot-s .ed-hero-time { font-size: 4.4rem; }
+.ed-stage[data-format="portrait"] .slot-xs .ed-hero-time { font-size: 3em; }
+.ed-stage[data-format="portrait"] .slot-s .ed-hero-time { font-size: 3.8em; }
+.ed-stage[data-format="portrait"] .slot-l .ed-hero-time { font-size: 4.8em; }
 
-.slot-xs .ed-hero-date { font-size: 1.05rem; }
-.slot-l .ed-hero-date { font-size: clamp(1.35rem, 2.2vw, 2.25rem); }
+.ed-trio-clock.slot-xs .ed-hero-time { font-size: 2.8em; }
+.ed-trio-clock.slot-s .ed-hero-time { font-size: 3.3em; }
+.ed-trio-clock.slot-l .ed-hero-time { font-size: 4.1em; }
 
-.slot-xs .ed-temp-val { font-size: 1.85rem; }
-.slot-l .ed-temp-val { font-size: clamp(2.5rem, 3.8vw, 3.75rem); }
+.ed-stage[data-format="mobile"] .ed-trio-clock.slot-l .ed-hero-time { font-size: 3.5em; }
+
+.ed-grid .slot-xs .ed-hero-time { font-size: 2.8em; }
+.ed-grid .slot-s .ed-hero-time { font-size: 3.2em; }
+.ed-grid .slot-l .ed-hero-time { font-size: 4em; }
+
+.slot-xs .ed-hero-date { font-size: 1.1em; }
+.slot-s .ed-hero-date { font-size: 1.35em; }
+.slot-l .ed-hero-date { font-size: 1.95em; }
+
+.slot-xs .ed-temp-val { font-size: 1.95em; }
+.slot-s .ed-temp-val { font-size: 2.35em; }
+.slot-l .ed-temp-val { font-size: 3.25em; }
 
 .device-fab {
   background: var(--herd-surface);
@@ -949,25 +1116,25 @@
 .flow {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.35em;
 }
 
 .flow-top {
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.82rem;
+  gap: 0.75em;
+  font-size: calc(0.82 * var(--ed-base));
 }
 
 .flow-top p {
-  font-size: 0.68rem;
+  font-size: calc(0.68 * var(--ed-base));
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ed-muted);
 }
 
 .flow-top b {
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--ed-base));
   font-variant-numeric: tabular-nums;
 }
 
@@ -977,7 +1144,7 @@
 
 .flow-house {
   width: 100%;
-  max-height: 105px;
+  max-height: 6.5em;
 }
 
 .flow-live {
@@ -992,7 +1159,7 @@
 }
 
 .flow-extra {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--ed-base));
   font-family: var(--font-mono);
   color: var(--ed-muted);
 }
