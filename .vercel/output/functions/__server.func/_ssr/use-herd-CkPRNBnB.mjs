@@ -1,21 +1,60 @@
 import { o as __toESM } from "../_runtime.mjs";
+import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
 import { t as createServerFn } from "./ssr.mjs";
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
-import { a as addDaysYmd, c as isUpcoming, d as normalizeSolixUrl, f as pad2, h as zonedParts, i as DEFAULT_TOOLS, l as manualToLive, m as weatherLabel, n as DEFAULT_PREFS, o as eventSortKey, p as parseSolixPayload, r as DEFAULT_SOLIX_URL, s as eventYmd, t as APK_RELEASE_URL, u as mergeAgenda } from "./solix-Dl8u1eCt.mjs";
-import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
-import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-Dw76p0Cx.mjs";
+import { a as addDaysYmd, c as isUpcoming, d as normalizeSolixUrl, f as pad2, h as zonedParts, i as DEFAULT_TOOLS, l as manualToLive, m as weatherLabel, n as DEFAULT_PREFS, o as eventSortKey, p as parseSolixPayload, r as DEFAULT_SOLIX_URL, s as eventYmd, t as APK_RELEASE_URL, u as mergeAgenda } from "./solix-DYzlyzkj.mjs";
+import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-CHbolvNm.mjs";
 import { c as normalizeSolixChart, l as normalizeVariation, o as normalizeMonitor, s as normalizeSlots } from "./look-BA4VzqI4.mjs";
 import { n as stockTheme } from "./stock-CJui9mDw.mjs";
+import { n as safeDoorbellImageUrl, t as normalizeDoorbellEvent } from "./doorbell-DX9Y4bk9.mjs";
 import { a as require_react, i as require_jsx_runtime, r as useQueryClient, t as useQuery } from "../_libs/react+tanstack__react-query.mjs";
-import { C as ArrowUpFromLine, S as BatteryMedium, _ as CloudFog, a as SunMedium, d as Euro, f as Cloud, g as CloudLightning, h as CloudRain, i as Sun, m as CloudSnow, p as CloudSun, t as Zap, u as House, v as CloudDrizzle, w as ArrowDownToLine, x as CalendarDays, y as Clock3 } from "../_libs/lucide-react.mjs";
+import { C as CalendarDays, D as ArrowDownToLine, E as ArrowUpFromLine, S as Camera, T as BatteryMedium, _ as CloudLightning, a as Sun, b as Clock3, d as House, f as Euro, g as CloudRain, h as CloudSnow, m as CloudSun, n as X, o as SunMedium, p as Cloud, t as Zap, v as CloudFog, w as BellRing, y as CloudDrizzle } from "../_libs/lucide-react.mjs";
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-B4_IgONe.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-CkPRNBnB.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
 	return twMerge(clsx(inputs));
+}
+function clamp(value, min, max) {
+	return Math.max(min, Math.min(max, value));
+}
+function computeDisplayFit(width, height, options) {
+	if (options?.embedded) return {
+		format: "wide",
+		scale: 1,
+		basePx: 16,
+		width: 1280,
+		height: 720
+	};
+	const w = Number.isFinite(width) && width > 0 ? width : 1280;
+	const h = Number.isFinite(height) && height > 0 ? height : 720;
+	const ratio = w / h;
+	let format;
+	let scale;
+	if (w <= 640 && !(ratio >= 1.35 && h <= 460)) {
+		format = "mobile";
+		scale = clamp(w / 400, .85, 1.05);
+	} else if (ratio < .98) {
+		format = "portrait";
+		scale = clamp(Math.min(w / 720, h / 1280), .72, 1.85);
+	} else {
+		if (ratio < 1.48) format = "compact";
+		else if (ratio >= 2.15) format = "ultrawide";
+		else format = "wide";
+		scale = clamp(Math.min(w / 1280, h / 720), .58, 2.2);
+	}
+	const roundedScale = Math.round(scale * 1e3) / 1e3;
+	const basePx = Math.round(16 * roundedScale * 100) / 100;
+	return {
+		format,
+		scale: roundedScale,
+		basePx,
+		width: Math.round(w),
+		height: Math.round(h)
+	};
 }
 function WeatherMark({ code, className }) {
 	const props = {
@@ -220,45 +259,19 @@ var ICONS = {
 	euro: Euro,
 	zap: Zap
 };
-function Mark({ kind, color, size = 16 }) {
+function Mark({ kind, color }) {
 	const Icon = ICONS[kind];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-		className: "grid h-8 w-8 shrink-0 place-items-center rounded-xl",
+		className: "grid h-[1.5em] w-[1.5em] shrink-0 place-items-center rounded-[0.45em]",
 		style: {
-			background: `${color}26`,
+			background: `${color}22`,
 			color
 		},
 		"aria-hidden": "true",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, {
-			size,
+			className: "h-[0.85em] w-[0.85em]",
 			strokeWidth: 2.2
 		})
-	});
-}
-function ColorKey() {
-	const items = [
-		["Solar", SOLIX_PALETTE.solar],
-		["Haus", SOLIX_PALETTE.home],
-		["Bezug", SOLIX_PALETTE.grid],
-		["Einspeisung", SOLIX_PALETTE.export],
-		["Akku", SOLIX_PALETTE.battery]
-	];
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "flex flex-wrap gap-x-3 gap-y-1",
-		children: items.map(([name, color]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-			className: "inline-flex items-center gap-1.5 text-xs text-muted",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
-					className: "inline-block h-2.5 w-2.5 rounded-full",
-					style: { background: color }
-				}),
-				name,
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "font-mono tabular-nums opacity-80",
-					children: color
-				})
-			]
-		}, name))
 	});
 }
 function wattsLabel(value) {
@@ -281,7 +294,7 @@ function gridKind(value) {
 function Meter({ value, peak, color }) {
 	const width = value == null || value === 0 ? 0 : Math.max(6, Math.round(Math.abs(value) / peak * 100));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "mt-1 h-2.5 overflow-hidden rounded-full bg-ink/10",
+		className: "mt-[0.22em] h-[0.375em] overflow-hidden rounded-full bg-ink/10",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "h-full rounded-full",
 			style: {
@@ -291,9 +304,9 @@ function Meter({ value, peak, color }) {
 		})
 	});
 }
-function RingMark({ soc, size = "h-28 w-28" }) {
+function RingMark({ soc, size = "h-[5em] w-[5em]" }) {
 	const clamped = soc == null ? null : Math.max(0, Math.min(100, soc));
-	const radius = 34;
+	const radius = 36;
 	const turn = 2 * Math.PI * radius;
 	const filled = clamped == null ? 0 : clamped / 100 * turn;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -309,25 +322,25 @@ function RingMark({ soc, size = "h-28 w-28" }) {
 				fill: "none",
 				stroke: "currentColor",
 				strokeOpacity: "0.12",
-				strokeWidth: "9"
+				strokeWidth: "8"
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 				cx: "50",
 				cy: "50",
 				r: radius,
 				fill: "none",
 				stroke: SOLIX_PALETTE.battery,
-				strokeWidth: "9",
+				strokeWidth: "8",
 				strokeLinecap: "round",
 				strokeDasharray: `${filled} ${turn - filled}`,
 				transform: "rotate(-90 50 50)"
 			})]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "text-center",
+			className: "text-center leading-none",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "font-display text-4xl italic leading-none tabular-nums",
-				children: clamped == null ? "–" : Math.round(clamped)
+				className: "font-display text-[1.45em] font-semibold leading-none tabular-nums",
+				children: clamped == null ? "–" : `${Math.round(clamped)}%`
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "text-xs tracking-wide text-muted",
+				className: "mt-[0.2em] text-[0.625em] tracking-wider text-muted uppercase",
 				children: "Akku"
 			})]
 		})]
@@ -359,23 +372,23 @@ function RingChart({ now }) {
 	];
 	const peak = Math.max(500, ...rows.map((row) => Math.abs(row.watts ?? 0)));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-3 flex items-center gap-4",
+		className: "flex items-center gap-[0.85em]",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RingMark, { soc: now.soc }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "flex min-w-0 flex-1 flex-col gap-2.5",
+			className: "flex min-w-0 flex-1 flex-col gap-[0.375em]",
 			children: rows.map((row) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center gap-2",
+				className: "flex items-center gap-[0.5em]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mark, {
 					kind: row.kind,
 					color: row.color
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "min-w-0 flex-1",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-baseline justify-between gap-3 text-sm",
+						className: "flex items-baseline justify-between gap-[0.5em] text-[0.75em]",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "text-muted",
 							children: row.label
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "tabular-nums",
+							className: "font-semibold tabular-nums",
 							children: wattsLabel(row.watts)
 						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Meter, {
@@ -419,32 +432,29 @@ function DashboardChart({ now }) {
 			kind: "battery"
 		}
 	];
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-3 grid gap-3",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "grid grid-cols-2 gap-2 md:grid-cols-4",
-			children: tiles.map((tile) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "rounded-2xl bg-ink/5 px-3 py-3",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-2",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mark, {
-						kind: tile.kind,
-						color: tile.color
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-xs text-muted",
-						children: tile.label
-					})]
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "grid grid-cols-2 gap-[0.375em] sm:grid-cols-4",
+		children: tiles.map((tile) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "rounded-[calc(var(--ed-radius)*0.75)] bg-ink/[0.04] px-[0.625em] py-[0.5em]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center gap-[0.375em]",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mark, {
+					kind: tile.kind,
+					color: tile.color
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-2 font-display text-3xl italic leading-none tabular-nums",
-					children: tile.value
+					className: "truncate text-[0.6875em] text-muted",
+					children: tile.label
 				})]
-			}, tile.key))
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ColorKey, {})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "mt-[0.25em] font-display text-[1.45em] font-semibold leading-none tabular-nums",
+				children: tile.value
+			})]
+		}, tile.key))
 	});
 }
-function FlowNode({ title, value, note, kind, color }) {
+function FlowNode({ title, value, kind, color }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "min-w-0 flex-1 rounded-2xl bg-ink/5 px-2 py-3 text-center",
+		className: "min-w-0 flex-1 rounded-[calc(var(--ed-radius)*0.75)] bg-ink/[0.04] px-[0.5em] py-[0.5em] text-center",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "flex justify-center",
@@ -454,17 +464,13 @@ function FlowNode({ title, value, note, kind, color }) {
 				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-2 text-xs text-muted",
+				className: "mt-[0.35em] text-[0.6875em] text-muted",
 				children: title
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-1 truncate font-display text-2xl italic leading-none tabular-nums",
+				className: "mt-[0.12em] truncate font-display text-[1.25em] font-semibold leading-none tabular-nums",
 				children: value
-			}),
-			note ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-1 text-xs text-muted",
-				children: note
-			}) : null
+			})
 		]
 	});
 }
@@ -472,53 +478,50 @@ function FlowChart({ now }) {
 	const intoHouse = (now.gridW ?? 0) >= -40;
 	const soc = now.soc == null ? 0 : Math.max(0, Math.min(100, now.soc));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-3 flex flex-col gap-3",
+		className: "flex flex-col gap-[0.5em]",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex items-stretch gap-1",
+			className: "flex items-stretch gap-[0.25em]",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FlowNode, {
 					title: "Solar",
 					value: wattsLabel(now.solarW),
-					note: "Erzeugung",
 					kind: "sun",
 					color: SOLIX_PALETTE.solar
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "self-center text-lg text-muted",
+					className: "self-center text-[0.875em] text-muted",
 					"aria-hidden": "true",
 					children: "→"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FlowNode, {
 					title: "Haus",
 					value: wattsLabel(now.homeW),
-					note: "Verbrauch",
 					kind: "house",
 					color: SOLIX_PALETTE.home
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "self-center text-lg text-muted",
+					className: "self-center text-[0.875em] text-muted",
 					"aria-hidden": "true",
 					children: intoHouse ? "←" : "→"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FlowNode, {
-					title: "Netz",
+					title: gridName(now.gridW),
 					value: wattsLabel(now.gridW),
-					note: gridName(now.gridW),
 					kind: gridKind(now.gridW),
 					color: gridColor(now.gridW)
 				})
 			]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "flex items-baseline justify-between text-sm",
+			className: "flex items-baseline justify-between text-[0.75em]",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 				className: "text-muted",
 				children: "Akku"
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "tabular-nums",
+				className: "font-semibold tabular-nums",
 				children: now.soc == null ? "–" : `${Math.round(now.soc)} %`
 			})]
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "mt-1 h-2.5 overflow-hidden rounded-full bg-ink/10",
+			className: "mt-[0.25em] h-[0.375em] overflow-hidden rounded-full bg-ink/10",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "h-full rounded-full",
 				style: {
@@ -534,45 +537,40 @@ function BalanceChart({ now }) {
 	const solar = Math.max(0, now.solarW ?? 0);
 	const cover = home <= 0 ? 0 : Math.min(100, Math.round(Math.min(solar, home) / home * 100));
 	const grid = now.gridW ?? 0;
-	const sentence = grid < -40 ? `${wattsLabel(grid)} gehen ins Netz` : grid > 40 ? `${wattsLabel(grid)} kommen aus dem Netz` : "Das Netz ist gerade ruhig";
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-3",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-				className: "font-display text-5xl italic leading-none tabular-nums",
+	const sentence = grid < -40 ? `${wattsLabel(grid)} Einspeisung` : grid > 40 ? `${wattsLabel(grid)} aus Netz` : "Netz ausgeglichen";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-baseline justify-between gap-[0.75em]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "font-display text-[2.2em] font-semibold leading-none tabular-nums",
 				children: [cover, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "text-2xl",
+					className: "text-[0.56em]",
 					children: " %"
 				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-1 text-sm text-muted",
-				children: "vom Hausverbrauch deckt die Sonne"
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mt-3 flex h-3 overflow-hidden rounded-full bg-ink/10",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
-					width: `${cover}%`,
-					background: SOLIX_PALETTE.solar
-				} }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
-					width: `${100 - cover}%`,
-					background: grid < -40 ? SOLIX_PALETTE.export : SOLIX_PALETTE.grid
-				} })]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mt-2 flex justify-between gap-3 text-sm text-muted",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Sonne ", wattsLabel(now.solarW)] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Haus ", wattsLabel(now.homeW)] })]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-				className: "mt-2 text-sm",
-				children: [
-					sentence,
-					" · Akku ",
-					now.soc == null ? "–" : `${Math.round(now.soc)} %`
-				]
-			})
-		]
-	});
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "text-[0.75em] text-muted",
+				children: ["Solar deckt Hauslast · Akku ", now.soc == null ? "–" : `${Math.round(now.soc)} %`]
+			})]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mt-[0.5em] flex h-[0.5em] overflow-hidden rounded-full bg-ink/10",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
+				width: `${cover}%`,
+				background: SOLIX_PALETTE.solar
+			} }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
+				width: `${100 - cover}%`,
+				background: grid < -40 ? SOLIX_PALETTE.export : SOLIX_PALETTE.grid
+			} })]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mt-[0.375em] flex justify-between gap-[0.5em] text-[0.75em] text-muted tabular-nums",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Sonne ", wattsLabel(now.solarW)] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Haus ", wattsLabel(now.homeW)] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: sentence })
+			]
+		})
+	] });
 }
 function TilesChart({ now }) {
 	const tiles = [
@@ -602,20 +600,20 @@ function TilesChart({ now }) {
 		}
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "mt-3 grid grid-cols-2 gap-2",
+		className: "grid grid-cols-2 gap-[0.375em]",
 		children: tiles.map((tile) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "rounded-2xl bg-ink/5 px-3 py-3",
+			className: "rounded-[calc(var(--ed-radius)*0.75)] bg-ink/[0.04] px-[0.625em] py-[0.5em]",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center gap-2",
+				className: "flex items-center gap-[0.375em]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mark, {
 					kind: tile.kind,
 					color: tile.color
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "text-xs text-muted",
+					className: "truncate text-[0.6875em] text-muted",
 					children: tile.label
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-2 font-display text-3xl italic leading-none tabular-nums",
+				className: "mt-[0.25em] font-display text-[1.45em] font-semibold leading-none tabular-nums",
 				children: tile.value
 			})]
 		}, tile.label))
@@ -644,27 +642,27 @@ function ColumnsChart({ now }) {
 	];
 	const peak = Math.max(500, ...items.map((item) => Math.abs(item.watts ?? 0)));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-3 flex items-end gap-4",
+		className: "flex items-end gap-[0.75em]",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "flex h-36 flex-1 items-end justify-around gap-2",
+			className: "flex h-[5.75em] flex-1 items-end justify-around gap-[0.5em]",
 			children: items.map((item) => {
-				const height = item.watts == null || item.watts === 0 ? 4 : Math.max(10, Math.round(Math.abs(item.watts) / peak * 100));
+				const height = item.watts == null || item.watts === 0 ? 6 : Math.max(10, Math.round(Math.abs(item.watts) / peak * 100));
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex h-full min-w-0 flex-1 flex-col items-center justify-end",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "mb-1 text-xs tabular-nums",
+							className: "mb-[0.3em] text-[0.6875em] font-medium tabular-nums",
 							children: wattsLabel(item.watts)
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "w-full max-w-14 rounded-t-xl",
+							className: "w-full max-w-[2.75em] rounded-t-[0.35em]",
 							style: {
 								height: `${height}%`,
 								background: item.color
 							}
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "mt-1 truncate text-xs text-muted",
+							className: "mt-[0.3em] truncate text-[0.6875em] text-muted",
 							children: item.label
 						})
 					]
@@ -672,7 +670,7 @@ function ColumnsChart({ now }) {
 			})
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RingMark, {
 			soc: now.soc,
-			size: "h-24 w-24"
+			size: "h-[5em] w-[5em]"
 		})]
 	});
 }
@@ -704,7 +702,7 @@ function StripChart({ now }) {
 		}
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "mt-3 grid grid-cols-4 gap-2",
+		className: "grid grid-cols-4 gap-[0.5em]",
 		children: cells.map((cell) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "min-w-0 text-center",
 			children: [
@@ -716,11 +714,11 @@ function StripChart({ now }) {
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-1 truncate text-xs text-muted",
+					className: "mt-[0.35em] truncate text-[0.6875em] text-muted",
 					children: cell.label
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "mt-1 truncate font-display text-2xl italic leading-none tabular-nums",
+					className: "mt-[0.12em] truncate font-display text-[1.25em] font-semibold leading-none tabular-nums",
 					children: cell.value
 				})
 			]
@@ -735,7 +733,10 @@ var SolixViz = (0, import_react.memo)(function SolixViz({ now, chart }) {
 	else if (chart === "kacheln") main = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TilesChart, { now });
 	else if (chart === "saeulen") main = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ColumnsChart, { now });
 	else if (chart === "zeile") main = /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StripChart, { now });
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [main, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixDetails, { now })] });
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "text-[1em]",
+		children: [main, /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixDetails, { now })]
+	});
 });
 function amount(value, digits) {
 	if (value == null) return "–";
@@ -762,49 +763,55 @@ function SolixDetails({ now }) {
 	if (!anyString && !hasBattery && !hasTotals) return null;
 	const peak = Math.max(1, ...strings.map((value) => Math.abs(value ?? 0)));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "mt-4 grid gap-2",
+		className: "mt-[0.625em] border-t border-line pt-[0.5em]",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "grid grid-cols-3 gap-2",
+			className: "grid grid-cols-3 gap-[0.5em] tabular-nums",
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Figure, {
-					label: "Speicher",
-					value: signedWatts(now.batteryW),
-					unit: now.batteryStatus ?? "Leistung",
-					kind: "battery",
-					color: SOLIX_PALETTE.battery
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "block truncate text-[0.625em] tracking-wider text-muted uppercase",
+						children: "Speicher"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "block text-[0.75em] font-semibold",
+						children: signedWatts(now.batteryW)
+					})]
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Figure, {
-					label: "Ertrag",
-					value: amount(now.totalKwh, 0),
-					unit: "kWh gesamt",
-					kind: "zap",
-					color: SOLIX_PALETTE.solar
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "block truncate text-[0.625em] tracking-wider text-muted uppercase",
+						children: "Ertrag"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "block text-[0.75em] font-semibold",
+						children: [amount(now.totalKwh, 0), " kWh"]
+					})]
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Figure, {
-					label: "Ersparnis",
-					value: amount(now.savedEur, 0),
-					unit: "Euro",
-					kind: "euro",
-					color: SOLIX_PALETTE.euro
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0 text-right",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "block truncate text-[0.625em] tracking-wider text-muted uppercase",
+						children: "Ersparnis"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "block text-[0.75em] font-semibold",
+						children: [amount(now.savedEur, 0), " €"]
+					})]
 				})
 			]
 		}), anyString ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "grid grid-cols-4 gap-2",
+			className: "mt-[0.5em] grid grid-cols-4 gap-[0.5em]",
 			children: strings.map((value, index) => {
 				const width = value == null || value === 0 ? 0 : Math.max(8, Math.round(Math.abs(value) / peak * 100));
 				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "rounded-2xl bg-ink/5 px-2 py-2",
+					className: "min-w-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-baseline justify-between gap-1",
+						className: "flex items-baseline justify-between gap-[0.25em] text-[0.6875em] tabular-nums",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-[11px] tracking-wide text-muted",
+							className: "text-muted",
 							children: ["PV", index + 1]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-xs tabular-nums",
-							children: value == null ? "–" : wattsLabel(value)
-						})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: value == null ? "–" : wattsLabel(value) })]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/10",
+						className: "mt-[0.18em] h-[0.25em] overflow-hidden rounded-full bg-ink/10",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "h-full rounded-full",
 							style: {
@@ -818,32 +825,6 @@ function SolixDetails({ now }) {
 		}) : null]
 	});
 }
-function Figure({ label, value, unit, kind, color }) {
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "min-w-0 rounded-2xl bg-ink/5 px-3 py-2.5",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center gap-2",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mark, {
-					kind,
-					color,
-					size: 15
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-					className: "truncate text-[11px] tracking-wide text-muted uppercase",
-					children: label
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-2 truncate font-display text-2xl italic leading-none tabular-nums",
-				children: value
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "mt-1 truncate text-xs text-muted",
-				children: unit
-			})
-		]
-	});
-}
 function useNow(anchor, ms = 1e3) {
 	const [now, setNow] = (0, import_react.useState)(() => new Date(anchor));
 	(0, import_react.useEffect)(() => {
@@ -853,7 +834,39 @@ function useNow(anchor, ms = 1e3) {
 	}, [ms]);
 	return now;
 }
+function useStageFit(ref, embedded) {
+	const [fit, setFit] = (0, import_react.useState)(() => computeDisplayFit(1280, 720, { embedded }));
+	(0, import_react.useEffect)(() => {
+		if (embedded) {
+			setFit(computeDisplayFit(1280, 720, { embedded: true }));
+			return;
+		}
+		const update = () => {
+			const el = ref.current;
+			const next = computeDisplayFit(el && el.clientWidth > 0 ? el.clientWidth : window.innerWidth, window.innerHeight > 0 ? window.innerHeight : el?.clientHeight || 720);
+			setFit((prev) => prev.format === next.format && prev.basePx === next.basePx && prev.width === next.width && prev.height === next.height ? prev : next);
+		};
+		update();
+		window.addEventListener("resize", update);
+		window.addEventListener("orientationchange", update);
+		window.visualViewport?.addEventListener("resize", update);
+		let ro = null;
+		if (typeof ResizeObserver !== "undefined" && ref.current) {
+			ro = new ResizeObserver(update);
+			ro.observe(ref.current);
+		}
+		return () => {
+			window.removeEventListener("resize", update);
+			window.removeEventListener("orientationchange", update);
+			window.visualViewport?.removeEventListener("resize", update);
+			ro?.disconnect();
+		};
+	}, [ref, embedded]);
+	return fit;
+}
 function MonitorView({ herd, embedded, anchor, locked }) {
+	const stageRef = (0, import_react.useRef)(null);
+	const fit = useStageFit(stageRef, embedded);
 	const snap = herd.snap;
 	const board = snap?.board;
 	const prefs = board?.prefs ?? DEFAULT_PREFS;
@@ -872,7 +885,16 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 		themeId,
 		ownPhoto
 	]), look?.slideSeconds ?? 30);
-	if (!board) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "ed-stage min-h-full" });
+	if (!board) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		ref: stageRef,
+		className: "ed-stage min-h-full",
+		"data-format": fit.format,
+		style: {
+			["--ed-scale"]: String(fit.scale),
+			["--ed-base"]: `${fit.basePx}px`,
+			fontSize: `${fit.basePx}px`
+		}
+	});
 	const zone = zonedParts(tz, now);
 	const tools = {
 		...DEFAULT_TOOLS,
@@ -893,80 +915,178 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 	const photo = place !== "off" && slide ? slide : look?.background === "photo" ? ownPhoto : "";
 	const layout = normalizeMonitor(look?.monitor);
 	const stageLayout = layout === "frei" ? "spalte" : layout;
+	const trioBlock = look?.trioBlock === true;
 	const variation = normalizeVariation(look?.surface);
 	const slots = normalizeSlots(look?.slots);
 	const chart = normalizeSolixChart(look?.solixChart);
 	const sizeOf = (id) => `slot-${slots[id].size}`;
 	const isDarkOverride = prefs?.theme === "dark" || Boolean(photo);
 	const solixEmptyText = prefs?.solix?.jsonUrl?.trim() ? "Solix wird geladen..." : "Keine Solix-Adresse hinterlegt";
-	const stageClass = cn("ed-stage", locked ? "fixed inset-0 z-10 overflow-hidden" : embedded ? "ed-stage-embedded h-full w-full overflow-hidden" : "relative min-h-dvh w-full overflow-y-auto lg:h-dvh lg:overflow-hidden", isDarkOverride && "ed-dark", Boolean(photo) && "ed-has-photo");
-	const stageStyle = photo ? { backgroundImage: `linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("${photo}")` } : void 0;
+	const stageClass = cn("ed-stage", locked ? "fixed inset-0 z-10 overflow-hidden ed-tv-safe" : embedded ? "ed-stage-embedded h-full w-full overflow-hidden" : fit.format === "mobile" ? "relative min-h-dvh w-full overflow-y-auto" : "relative h-dvh w-full overflow-hidden", isDarkOverride && "ed-dark", Boolean(photo) && "ed-has-photo");
+	const stageStyle = {
+		["--ed-scale"]: String(fit.scale),
+		["--ed-base"]: `${fit.basePx}px`,
+		fontSize: `${fit.basePx}px`,
+		...photo ? { backgroundImage: `linear-gradient(180deg, rgba(22,20,18,.52), rgba(22,20,18,.44) 45%, rgba(22,20,18,.68)), url("${photo}")` } : {}
+	};
+	if (trioBlock) {
+		const showTrioHeader = tools.clock || tools.date || tools.weather;
+		const singleBody = !(tools.calendar && tools.solix);
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			ref: stageRef,
+			className: stageClass,
+			"data-variation": variation,
+			"data-format": fit.format,
+			style: stageStyle,
+			children: [
+				locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
+				herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+					doorbell: herd.doorbell,
+					tz,
+					onDismiss: herd.dismissDoorbell
+				}) : null,
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "ed-trio-stage",
+					children: [showTrioHeader ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+						className: "ed-trio-block",
+						children: [
+							tools.clock ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: cn("ed-trio-item ed-trio-clock", sizeOf("clock")),
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveClock, {
+									tz,
+									anchor,
+									hour12,
+									seconds: showSeconds
+								})
+							}) : null,
+							tools.date ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: cn("ed-trio-item ed-trio-date", sizeOf("date")),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+									className: "ed-hero-date",
+									suppressHydrationWarning: true,
+									children: dateLabel
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "ed-meta-label",
+									children: [board.city || "Küche", " · Küchenmonitor"]
+								})]
+							}) : null,
+							tools.weather ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: cn("ed-trio-item ed-trio-weather", sizeOf("weather")),
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialWeather, {
+									weather: herd.weather,
+									city: board.city,
+									compact: true
+								})
+							}) : null
+						]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: cn("ed-trio-body", singleBody && "ed-trio-single"),
+						children: [tools.calendar ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: cn("ed-zone ed-zone-cal", sizeOf("calendar")),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "ed-meta-label",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Kommende Termine"]
+							}), agenda.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "ed-loading-state",
+								children: herd.feed?.error ?? "Keine kommenden Termine"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialAgenda, {
+								events: agenda,
+								timeZone: tz,
+								now,
+								hour12,
+								wide: true,
+								formatName: fit.format,
+								stageWidth: fit.width
+							})]
+						}) : null, tools.solix ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: cn("ed-zone ed-zone-solix", sizeOf("solix")),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "ed-meta-label",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SunMedium, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Energie · Solix"]
+							}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "ed-loading-state",
+								children: herd.solix?.error ?? solixEmptyText
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "ed-solix-card",
+								children: chart === "fluss" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixFlow, { now: herd.solix }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixViz, {
+									now: herd.solix,
+									chart
+								})
+							})]
+						}) : null]
+					})]
+				})
+			]
+		});
+	}
 	if (stageLayout === "spalte") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		ref: stageRef,
 		className: stageClass,
 		"data-variation": variation,
+		"data-format": fit.format,
 		style: stageStyle,
-		children: [locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null, /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "ed-split",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-				className: "ed-hero",
-				style: photo ? { background: "transparent" } : void 0,
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock3, { className: "size-3" }), "Aktuelle Zeit"]
-					}),
-					tools.clock ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: cn("ed-hero-time-wrap", sizeOf("clock")),
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveClock, {
-							tz,
-							anchor,
-							hour12,
-							seconds: showSeconds
-						})
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-hero-footer",
-						children: [tools.date ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: sizeOf("date"),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		children: [
+			locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
+			herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+				doorbell: herd.doorbell,
+				tz,
+				onDismiss: herd.dismissDoorbell
+			}) : null,
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ed-split",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+					className: "ed-hero",
+					style: photo ? { background: "transparent" } : void 0,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "ed-hero-head",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "ed-meta-label",
-								children: "Datum"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-								className: "ed-hero-date",
-								suppressHydrationWarning: true,
-								children: dateLabel
-							})]
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "text-right self-end",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "ed-meta-label justify-end",
-								children: [board.city || "Küche", " · Küchenmonitor"]
-							})
-						})]
-					})
-				]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
-				className: "ed-sidebar",
-				style: photo ? {
-					background: "rgba(22, 20, 18, 0.84)",
-					backdropFilter: "blur(14px)"
-				} : void 0,
-				children: [
-					tools.weather ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-						className: cn("ed-sidebar-block", sizeOf("weather")),
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock3, { className: "h-[1.05em] w-[1.05em] shrink-0" }),
+									board.city || "Küche",
+									" · Küchenmonitor"
+								]
+							}),
+							tools.clock ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: cn("ed-hero-time-wrap", sizeOf("clock")),
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveClock, {
+									tz,
+									anchor,
+									hour12,
+									seconds: showSeconds
+								})
+							}) : null,
+							tools.date ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: sizeOf("date"),
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+									className: "ed-hero-date",
+									suppressHydrationWarning: true,
+									children: dateLabel
+								})
+							}) : null
+						]
+					}), tools.weather ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-hero-weather", sizeOf("weather")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "ed-meta-label",
-							children: "Wetter"
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudSun, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Wetter"]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialWeather, {
 							weather: herd.weather,
 							city: board.city
 						})]
-					}) : null,
-					tools.calendar ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-						className: cn("ed-sidebar-block", sizeOf("calendar")),
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
+					className: "ed-sidebar",
+					style: photo ? {
+						background: "rgba(22, 20, 18, 0.84)",
+						backdropFilter: "blur(14px)"
+					} : void 0,
+					children: [tools.calendar ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-sidebar-block ed-sidebar-cal", sizeOf("calendar")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "ed-meta-label",
-							children: "Kommende Termine"
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Kommende Termine"]
 						}), agenda.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "ed-loading-state",
 							children: herd.feed?.error ?? "Keine kommenden Termine"
@@ -974,14 +1094,16 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 							events: agenda,
 							timeZone: tz,
 							now,
-							hour12
+							hour12,
+							wide: true,
+							formatName: fit.format,
+							stageWidth: fit.width
 						})]
-					}) : null,
-					tools.solix ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-						className: cn("ed-sidebar-block", sizeOf("solix")),
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					}) : null, tools.solix ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-sidebar-block ed-sidebar-solix", sizeOf("solix")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "ed-meta-label",
-							children: "Energie · Solix"
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SunMedium, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Energie · Solix"]
 						}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "ed-loading-state",
 							children: herd.solix?.error ?? solixEmptyText
@@ -992,95 +1114,111 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 								chart
 							})
 						})]
-					}) : null
-				]
-			})]
-		})]
+					}) : null]
+				})]
+			})
+		]
 	});
+	const wideCal = [
+		"leiste",
+		"buehne",
+		"woche",
+		"notiz",
+		"rahmen"
+	].includes(stageLayout);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		ref: stageRef,
 		className: stageClass,
 		"data-variation": variation,
+		"data-format": fit.format,
 		style: stageStyle,
-		children: [locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null, /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "ed-grid",
-			"data-layout": stageLayout,
-			children: [
-				tools.clock ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: cn("ed-zone ed-zone-clock", sizeOf("clock")),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock3, { className: "size-3" }), "Uhrzeit"]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveClock, {
-						tz,
-						anchor,
-						hour12,
-						seconds: showSeconds
-					})]
-				}) : null,
-				tools.date ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: cn("ed-zone ed-zone-date", sizeOf("date")),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "size-3" }), "Datum"]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "ed-hero-date",
-						suppressHydrationWarning: true,
-						children: dateLabel
-					})]
-				}) : null,
-				tools.weather ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: cn("ed-zone ed-zone-weather", sizeOf("weather")),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudSun, { className: "size-3" }), "Wetter"]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialWeather, {
-						weather: herd.weather,
-						city: board.city
-					})]
-				}) : null,
-				tools.solix ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: cn("ed-zone ed-zone-solix", sizeOf("solix")),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SunMedium, { className: "size-3" }), "Solix"]
-					}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "ed-loading-state",
-						children: herd.solix?.error ?? solixEmptyText
-					}) : chart === "fluss" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixFlow, { now: herd.solix }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixViz, {
-						now: herd.solix,
-						chart
-					})]
-				}) : null,
-				tools.calendar ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: cn("ed-zone ed-zone-cal", sizeOf("calendar")),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-meta-label",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "size-3" }), "Kalender"]
-					}), agenda.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "ed-loading-state",
-						children: herd.feed?.error ?? "Keine kommenden Termine"
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialAgenda, {
-						events: agenda,
-						timeZone: tz,
-						now,
-						hour12
-					})]
-				}) : null
-			]
-		})]
+		children: [
+			locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
+			herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+				doorbell: herd.doorbell,
+				tz,
+				onDismiss: herd.dismissDoorbell
+			}) : null,
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ed-grid",
+				"data-layout": stageLayout,
+				children: [
+					tools.clock ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-zone ed-zone-clock", sizeOf("clock")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "ed-meta-label",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock3, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Uhrzeit"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveClock, {
+							tz,
+							anchor,
+							hour12,
+							seconds: showSeconds
+						})]
+					}) : null,
+					tools.date ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-zone ed-zone-date", sizeOf("date")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "ed-meta-label",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Datum"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "ed-hero-date",
+							suppressHydrationWarning: true,
+							children: dateLabel
+						})]
+					}) : null,
+					tools.weather ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-zone ed-zone-weather", sizeOf("weather")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "ed-meta-label",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudSun, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Wetter"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialWeather, {
+							weather: herd.weather,
+							city: board.city
+						})]
+					}) : null,
+					tools.solix ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-zone ed-zone-solix", sizeOf("solix")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "ed-meta-label",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SunMedium, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Solix"]
+						}), !herd.solix?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "ed-loading-state",
+							children: herd.solix?.error ?? solixEmptyText
+						}) : chart === "fluss" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixFlow, { now: herd.solix }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SolixViz, {
+							now: herd.solix,
+							chart
+						})]
+					}) : null,
+					tools.calendar ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: cn("ed-zone ed-zone-cal", sizeOf("calendar")),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "ed-meta-label",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarDays, { className: "h-[1.05em] w-[1.05em] shrink-0" }), "Kalender"]
+						}), agenda.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "ed-loading-state",
+							children: herd.feed?.error ?? "Keine kommenden Termine"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditorialAgenda, {
+							events: agenda,
+							timeZone: tz,
+							now,
+							hour12,
+							wide: wideCal || fit.format === "portrait",
+							formatName: fit.format,
+							stageWidth: fit.width
+						})]
+					}) : null
+				]
+			})
+		]
 	});
 }
-function EditorialWeather({ weather, city }) {
+function EditorialWeather({ weather, city, compact }) {
 	if (!weather) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "ed-weather-details",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "ed-weather-city",
-				children: city || "Berlin"
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
-			"Wetterdaten werden geladen …"
-		]
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "ed-weather-city",
+			children: city || "Berlin"
+		}), " · Wetter wird geladen …"]
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "ed-weather-widget",
@@ -1094,15 +1232,13 @@ function EditorialWeather({ weather, city }) {
 					className: "ed-wmark"
 				})
 			]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "ed-weather-details tabular-nums",
-			children: [
+			children: compact ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					className: "ed-weather-city",
-					children: city || "Berlin"
+					children: weatherLabel(weather.code)
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
-				weatherLabel(weather.code),
 				" · ",
 				weather.low,
 				"°–",
@@ -1112,7 +1248,22 @@ function EditorialWeather({ weather, city }) {
 				weather.wind,
 				" km/h Wind",
 				weather.rainChance != null ? ` · ${weather.rainChance}% Regen` : ""
-			]
+			] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "ed-weather-city",
+					children: city || "Berlin"
+				}),
+				" · ",
+				weatherLabel(weather.code),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
+				weather.low,
+				"°–",
+				weather.high,
+				"° · ",
+				weather.wind,
+				" km/h",
+				weather.rainChance != null ? ` · ${weather.rainChance}% Regen` : ""
+			] })
 		})]
 	});
 }
@@ -1146,7 +1297,7 @@ function LiveClock({ tz, anchor, hour12, seconds }) {
 		]
 	});
 }
-function EditorialAgenda({ events, timeZone, now, hour12 }) {
+function EditorialAgenda({ events, timeZone, now, hour12, wide, formatName, stageWidth }) {
 	const today = zonedParts(timeZone, now).ymd;
 	const tomorrow = addDaysYmd(today, 1);
 	const groups = (0, import_react.useMemo)(() => {
@@ -1176,12 +1327,17 @@ function EditorialAgenda({ events, timeZone, now, hour12 }) {
 		const start = new Date(event.start);
 		return !Number.isNaN(start.getTime()) && start.getTime() >= now.getTime();
 	}) ?? upcoming[0];
+	const orderedDays = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+	const canMultiCol = Boolean(wide) && formatName !== "mobile" && (formatName !== "portrait" || (stageWidth ?? 0) >= 680);
+	const useMultiDayCols = canMultiCol && orderedDays.length >= 2;
+	const useThreeCols = useMultiDayCols && formatName === "ultrawide" && orderedDays.length >= 3;
+	const useSingleDayCols = canMultiCol && orderedDays.length === 1 && orderedDays[0][1].length >= 4;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-		className: "ed-agenda-list",
-		children: [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([ymd, items]) => {
+		className: cn("ed-agenda-list", useMultiDayCols && "ed-agenda-multi", useThreeCols && "ed-agenda-3col"),
+		children: orderedDays.map(([ymd, items]) => {
 			const date = new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
 			const name = ymd === today ? "Heute" : ymd === tomorrow ? "Morgen" : format(date, "EEEE", { locale: de });
-			const fullDate = format(date, "dd MMM yyyy", { locale: de });
+			const fullDate = format(date, "dd. MMM", { locale: de });
 			const ordered = [...items].sort((a, b) => eventSortKey(a, timeZone) - eventSortKey(b, timeZone) || a.title.localeCompare(b.title));
 			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "ed-agenda-day",
@@ -1191,27 +1347,30 @@ function EditorialAgenda({ events, timeZone, now, hour12 }) {
 						className: "ed-meta-label tabular-nums",
 						children: fullDate
 					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: ordered.map((event) => {
-					const allDay = event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
-					const next = Boolean(nextKey) && event.id === nextKey.id && event.source === nextKey.source && event.start === nextKey.start;
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: cn("ed-event-row", next && "ed-event-row-next"),
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "ed-event-time",
-								children: allDay ? "Ganztägig" : clockOf(event, timeZone, hour12)
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "ed-event-name",
-								children: event.title
-							}),
-							next ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "ed-next-pill",
-								children: "Nächster"
-							}) : null
-						]
-					}, `${event.source}-${event.id}-${event.start}`);
-				}) })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: cn("ed-day-events", useSingleDayCols && "ed-day-events-2col"),
+					children: ordered.map((event) => {
+						const allDay = event.allDay || /^\d{4}-\d{2}-\d{2}$/.test(event.start);
+						const next = Boolean(nextKey) && event.id === nextKey.id && event.source === nextKey.source && event.start === nextKey.start;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: cn("ed-event-row", next && "ed-event-row-next"),
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "ed-event-time",
+									children: allDay ? "Tag" : clockOf(event, timeZone, hour12)
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "ed-event-name",
+									children: event.title
+								}),
+								next ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "ed-next-tag",
+									children: "Nächster"
+								}) : null
+							]
+						}, `${event.source}-${event.id}-${event.start}`);
+					})
+				})]
 			}, ymd);
 		})
 	});
@@ -1486,6 +1645,146 @@ function clockOf(event, timeZone, hour12) {
 	}
 	return `${pad2(hour)}:${pad2(parts.minute)}${suffix}`;
 }
+function playDoorbellChime() {
+	if (typeof window === "undefined") return;
+	try {
+		const AudioCtx = window.AudioContext || window.webkitAudioContext;
+		if (!AudioCtx) return;
+		const ctx = new AudioCtx();
+		[659.25, 523.25].forEach((freq, idx) => {
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			const start = ctx.currentTime + idx * .24;
+			osc.type = "sine";
+			osc.frequency.setValueAtTime(freq, start);
+			gain.gain.setValueAtTime(.001, start);
+			gain.gain.exponentialRampToValueAtTime(.14, start + .03);
+			gain.gain.exponentialRampToValueAtTime(.001, start + .45);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start(start);
+			osc.stop(start + .48);
+		});
+		window.setTimeout(() => {
+			ctx.close().catch(() => {});
+		}, 1200);
+	} catch {}
+}
+function DoorbellOverlay({ doorbell, tz, onDismiss }) {
+	const totalSec = doorbell.durationSec ?? 25;
+	const [remaining, setRemaining] = (0, import_react.useState)(totalSec);
+	const dismissRef = (0, import_react.useRef)(null);
+	const safeImg = safeDoorbellImageUrl(doorbell.image);
+	(0, import_react.useEffect)(() => {
+		setRemaining(totalSec);
+		playDoorbellChime();
+		dismissRef.current?.focus();
+		const startMs = Date.now();
+		const id = window.setInterval(() => {
+			const elapsed = Math.floor((Date.now() - startMs) / 1e3);
+			setRemaining(Math.max(0, totalSec - elapsed));
+		}, 250);
+		return () => window.clearInterval(id);
+	}, [doorbell.id, totalSec]);
+	(0, import_react.useEffect)(() => {
+		const onKeyDown = (event) => {
+			if (event.key === "Escape" || event.key === "Enter" || event.key === " " || event.key === "Backspace") {
+				event.preventDefault();
+				onDismiss();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [onDismiss]);
+	const timeParts = (0, import_react.useMemo)(() => {
+		const dt = new Date(doorbell.at);
+		if (Number.isNaN(dt.getTime())) return "";
+		const z = zonedParts(tz, dt);
+		return `${pad2(z.hour)}:${pad2(z.minute)}:${pad2(z.second)}`;
+	}, [doorbell.at, tz]);
+	const sourceLabel = doorbell.source === "test" ? "Testsignal" : doorbell.source === "webhook" ? "Haustür · Bridge" : "Bauhn · Tuya Cloud";
+	const pct = Math.max(0, Math.min(100, Math.round(remaining / totalSec * 100)));
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "ed-doorbell-overlay",
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-live": "assertive",
+		"aria-label": doorbell.title,
+		onClick: onDismiss,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "ed-doorbell-card",
+			onClick: (event) => event.stopPropagation(),
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "ed-doorbell-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "ed-doorbell-badge",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "ed-doorbell-icon-wrap",
+							"aria-hidden": "true",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellRing, { className: "ed-doorbell-ringing h-[1.15em] w-[1.15em]" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "ed-meta-label",
+								children: [sourceLabel, timeParts ? ` · ${timeParts}` : ""]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								className: "ed-doorbell-title",
+								children: doorbell.title
+							})]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "ed-meta-label tabular-nums",
+						children: [remaining, " s"]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "ed-doorbell-media",
+					children: safeImg ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+						src: safeImg,
+						alt: "Türklingel-Schnappschuss",
+						className: "ed-doorbell-img",
+						referrerPolicy: "no-referrer"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "ed-doorbell-standby",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+								className: "h-[2.4em] w-[2.4em] opacity-80",
+								"aria-hidden": "true"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: doorbell.source === "test" ? "Klingel-Test aktiv" : "Klingelsignal empfangen" }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: doorbell.source === "test" ? "Bei echtem Klingeln der Bauhn-Kamera erscheint hier automatisch das entschlüsselte Tuya-Bild." : "Die akkubetriebene Türklingel hat ausgelöst (kein Vorschaubild in diesem Ereignis)." })
+						]
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "ed-doorbell-foot",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "ed-meta-label",
+						children: "Automatisch ausblenden · OK / Zurück schließt sofort"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						ref: dismissRef,
+						type: "button",
+						className: "ed-doorbell-dismiss inline-flex items-center gap-2",
+						onClick: onDismiss,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+							className: "h-[1em] w-[1em]",
+							"aria-hidden": "true"
+						}), "Schließen"]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "ed-doorbell-progress",
+					"aria-hidden": "true",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "ed-doorbell-progress-bar",
+						style: { width: `${pct}%` }
+					})
+				})
+			]
+		})
+	});
+}
 var BLOCK_SIZE_SCHEMA = _enum([
 	"xs",
 	"s",
@@ -1522,6 +1821,7 @@ var LOOK_SCHEMA = object({
 		"notiz",
 		"frei"
 	]).optional(),
+	trioBlock: boolean().optional(),
 	slots: object({
 		clock: SLOT_SCHEMA.optional(),
 		date: SLOT_SCHEMA.optional(),
@@ -1642,10 +1942,27 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		savedEur: number().nullable()
 	}).nullable().optional()
 })).handler(createSsrRpc("cec312343d1b7a556ebc66eeef4e9a77ea7dd924ca1ce43e711c8f60267af3ae"));
+var getTuyaStatus = createServerFn({ method: "GET" }).handler(createSsrRpc("7546d81aaba596bdb9c434cf946336a0a2c16a9891f2655450e7505cd8c01249"));
+var triggerDoorbellTest = createServerFn({ method: "POST" }).validator(object({
+	boardId: string().min(8).max(80).optional(),
+	boardCode: string().min(2).max(32).optional(),
+	title: string().trim().min(1).max(140).optional()
+})).handler(createSsrRpc("266b6cbd524976867383f72e9f8b3ca899a8e66876b5691f93b1c5234a0e1630"));
 var LOCAL_SNAP_KEY = "herd.board-snap.v1";
 var CLIENT_SENDER_ID = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 function isRecord(value) {
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+function isSafeSmeeUrl(raw) {
+	return /^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(raw.trim());
+}
+function createRandomSmeeUrl() {
+	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+		const bytes = /* @__PURE__ */ new Uint8Array(12);
+		crypto.getRandomValues(bytes);
+		return `https://smee.io/herd-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+	}
+	return `https://smee.io/herd-${`${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.slice(0, 24).padEnd(24, "0")}`;
 }
 function makeDefaultSnap(code) {
 	const cleanCode = code?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "HERD0001";
@@ -1668,7 +1985,7 @@ function makeDefaultSnap(code) {
 				tools: { ...DEFAULT_TOOLS },
 				look: { ...DEFAULT_PREFS.look },
 				solix: { jsonUrl: DEFAULT_SOLIX_URL },
-				smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`
+				smeeUrl: createRandomSmeeUrl()
 			},
 			createdAt: now
 		},
@@ -1707,7 +2024,7 @@ function normalizeSnap(raw, code) {
 	if (typeof rawBoard.id !== "string" || typeof rawBoard.code !== "string") return null;
 	const fallback = makeDefaultSnap(code ?? rawBoard.code);
 	const prefs = normalizePrefs(rawBoard.prefs);
-	if (!prefs.smeeUrl) prefs.smeeUrl = fallback.board.prefs.smeeUrl;
+	if (!prefs.smeeUrl || !isSafeSmeeUrl(prefs.smeeUrl)) prefs.smeeUrl = fallback.board.prefs.smeeUrl;
 	return {
 		board: {
 			...fallback.board,
@@ -1726,7 +2043,9 @@ function readLocalSnap(code) {
 			if (parsed) return parsed;
 		}
 	} catch {}
-	return makeDefaultSnap(code);
+	const fresh = makeDefaultSnap(code);
+	writeLocalSnap(fresh);
+	return fresh;
 }
 function writeLocalSnap(snap) {
 	if (typeof window === "undefined") return;
@@ -1917,8 +2236,40 @@ function makePushStamp(snap, weather, feedEvents, solix) {
 function useHerd(code, options) {
 	const queryClient = useQueryClient();
 	const [error, setError] = (0, import_react.useState)(null);
+	const [doorbell, setDoorbell] = (0, import_react.useState)(null);
+	const doorbellTimerRef = (0, import_react.useRef)(null);
+	const seenDoorbellIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const localOnlyRef = (0, import_react.useRef)(false);
 	const listenFeed = options?.listenFeed === true;
+	const dismissDoorbell = (0, import_react.useCallback)(() => {
+		if (doorbellTimerRef.current) {
+			window.clearTimeout(doorbellTimerRef.current);
+			doorbellTimerRef.current = null;
+		}
+		setDoorbell(null);
+	}, []);
+	const showDoorbellEvent = (0, import_react.useCallback)((rawEvent) => {
+		const normalized = normalizeDoorbellEvent(rawEvent);
+		if (!normalized) return;
+		if (seenDoorbellIdsRef.current.has(normalized.id)) return;
+		seenDoorbellIdsRef.current.add(normalized.id);
+		if (seenDoorbellIdsRef.current.size > 64) {
+			const oldest = seenDoorbellIdsRef.current.values().next().value;
+			if (oldest) seenDoorbellIdsRef.current.delete(oldest);
+		}
+		if (doorbellTimerRef.current) window.clearTimeout(doorbellTimerRef.current);
+		setDoorbell(normalized);
+		const ms = (normalized.durationSec ?? 25) * 1e3;
+		doorbellTimerRef.current = window.setTimeout(() => {
+			doorbellTimerRef.current = null;
+			setDoorbell(null);
+		}, ms);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			if (doorbellTimerRef.current) window.clearTimeout(doorbellTimerRef.current);
+		};
+	}, []);
 	const snap = normalizeSnap(useQuery({
 		queryKey: ["board", code ?? "default"],
 		queryFn: async () => {
@@ -2018,7 +2369,7 @@ function useHerd(code, options) {
 			localOnlyRef.current = true;
 		}
 		const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
-		if (!smeeUrl.startsWith("https://smee.io/")) return false;
+		if (!isSafeSmeeUrl(smeeUrl)) return false;
 		try {
 			const payload = buildDirectFeedPayload(freshSnap, curWeather, curFeedEvents, curSolix);
 			return (await fetch(smeeUrl, {
@@ -2048,7 +2399,7 @@ function useHerd(code, options) {
 	]);
 	const smeeListenUrl = prefs?.smeeUrl ?? "";
 	(0, import_react.useEffect)(() => {
-		if (!listenFeed || !smeeListenUrl.startsWith("https://smee.io/")) return;
+		if (!listenFeed || !isSafeSmeeUrl(smeeListenUrl)) return;
 		let source = null;
 		let wait = 1e3;
 		let timer;
@@ -2066,7 +2417,9 @@ function useHerd(code, options) {
 					if (typeof rawBody === "string") rawBody = JSON.parse(rawBody);
 					if (!rawBody || !isRecord(rawBody)) return;
 					const body = rawBody;
+					if (isRecord(body.doorbell)) showDoorbellEvent(body.doorbell);
 					if (body._sender === CLIENT_SENDER_ID) return;
+					if (!("tz" in body || "look" in body || "tools" in body || "events" in body || "manualEvents" in body || "weather" in body || "solix" in body)) return;
 					const prev = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? readLocalSnap(code);
 					const rawLook = isRecord(body.look) ? body.look : {};
 					const incomingLook = rawLook;
@@ -2152,7 +2505,8 @@ function useHerd(code, options) {
 		listenFeed,
 		smeeListenUrl,
 		queryClient,
-		code
+		code,
+		showDoorbellEvent
 	]);
 	const saveBoard = (0, import_react.useCallback)(async (patch) => {
 		if (!board) return;
@@ -2339,19 +2693,57 @@ function useHerd(code, options) {
 		pushFeed();
 	}, [queryClient, pushFeed]);
 	const stablePushFeed = (0, import_react.useCallback)(() => pushFeed(), [pushFeed]);
+	const testDoorbell = (0, import_react.useCallback)(async () => {
+		const currentBoard = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code)?.board ?? board;
+		if (!currentBoard) return false;
+		if (!localOnlyRef.current) try {
+			const res = await triggerDoorbellTest({ data: {
+				boardId: currentBoard.id,
+				boardCode: currentBoard.code,
+				title: "Klingel-Test (Haustür)"
+			} });
+			if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") return res.ok;
+		} catch {}
+		const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
+		if (!isSafeSmeeUrl(smeeUrl)) return false;
+		try {
+			const event = {
+				id: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+				at: (/* @__PURE__ */ new Date()).toISOString(),
+				title: "Klingel-Test (Haustür)",
+				source: "test",
+				durationSec: 25
+			};
+			return (await fetch(smeeUrl, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ doorbell: event }),
+				signal: AbortSignal.timeout(5e3)
+			})).ok;
+		} catch {
+			return false;
+		}
+	}, [
+		queryClient,
+		code,
+		board
+	]);
 	return {
 		snap,
 		weather,
 		solix,
 		feed,
 		google: null,
+		doorbell,
 		feedLink: board?.prefs?.smeeUrl || "",
 		error,
 		saveBoard,
 		addEvent,
 		removeEvent,
 		refreshLive,
-		pushFeed: stablePushFeed
+		pushFeed: stablePushFeed,
+		testDoorbell,
+		dismissDoorbell
 	};
 }
-export { searchBrowserCities as a, fetchCities as i, SolixViz as n, useHerd as o, cn as r, MonitorView as t };
+export { fetchCities as a, searchBrowserCities as c, createRandomSmeeUrl as i, useHerd as l, SolixViz as n, getTuyaStatus as o, cn as r, isSafeSmeeUrl as s, MonitorView as t };

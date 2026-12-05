@@ -1,7 +1,7 @@
-import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
-import { d as normalizeSolixUrl, i as DEFAULT_TOOLS, l as manualToLive, n as DEFAULT_PREFS, p as parseSolixPayload, u as mergeAgenda } from "./solix-Dl8u1eCt.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.functions-Df2B9FqW.js
+import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
+import { d as normalizeSolixUrl, i as DEFAULT_TOOLS, l as manualToLive, n as DEFAULT_PREFS, p as parseSolixPayload, u as mergeAgenda } from "./solix-DYzlyzkj.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/board.functions-BE21xhBz.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -46,6 +46,7 @@ var LOOK_SCHEMA = object({
 		"notiz",
 		"frei"
 	]).optional(),
+	trioBlock: boolean().optional(),
 	slots: object({
 		clock: SLOT_SCHEMA.optional(),
 		date: SLOT_SCHEMA.optional(),
@@ -99,7 +100,7 @@ var getBoardSnapshot_createServerFn_handler = createServerRpc({
 }, (opts) => getBoardSnapshot.__executeServer(opts));
 var getBoardSnapshot = createServerFn({ method: "GET" }).validator(object({ code: string().max(32).optional() })).handler(getBoardSnapshot_createServerFn_handler, async ({ data }) => {
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-CvcPS7sV.mjs");
+	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-By87fj5O.mjs");
 	let row;
 	if (data.code) {
 		const res = await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [data.code]);
@@ -134,10 +135,10 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	look: LOOK_SCHEMA.optional(),
 	solix: object({ jsonUrl: string().max(2048).optional() }).strict().optional()
 })).handler(saveBoardPatch_createServerFn_handler, async ({ data }) => {
-	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
+	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-CvcPS7sV.mjs");
+	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-By87fj5O.mjs");
 	const { assertSafePublicUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
 	if (!row) throw new Error("Board nicht gefunden.");
@@ -199,7 +200,7 @@ var createBoardEvent = createServerFn({ method: "POST" }).validator(object({
 	startsAt: string().regex(STARTS_AT_RE),
 	place: string().max(200).optional()
 })).handler(createBoardEvent_createServerFn_handler, async ({ data }) => {
-	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
+	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
 	const { randomUUID } = await import("node:crypto");
@@ -235,7 +236,7 @@ var deleteBoardEvent = createServerFn({ method: "POST" }).validator(object({
 	boardId: string().min(8).max(80),
 	eventId: string().min(8).max(80)
 })).handler(deleteBoardEvent_createServerFn_handler, async ({ data }) => {
-	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
+	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
 	await query("DELETE FROM events WHERE id = $1 AND board_id = $2", [data.eventId, data.boardId]);
@@ -283,7 +284,7 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 	icsUrl: string().max(2048),
 	solixUrl: string().max(2048)
 })).handler(fetchLiveStatus_createServerFn_handler, async ({ data }) => {
-	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-CvcPS7sV.mjs");
+	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-By87fj5O.mjs");
 	const { safeFetchPublicText } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const safeTz = isValidTimeZone(data.tz) ? data.tz : "Europe/Berlin";
 	let weather = null;
@@ -404,11 +405,11 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		savedEur: number().nullable()
 	}).nullable().optional()
 })).handler(pushMonitorFeed_createServerFn_handler, async ({ data }) => {
-	const { assertSameSiteRequest } = await import("./isolation.server-CxDUTgaN.mjs");
+	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-CzOb5aNe.mjs");
-	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-CvcPS7sV.mjs");
-	const { buildPermanentApkUrl } = await import("./apk-link.functions-Srl4QnWh.mjs");
+	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-By87fj5O.mjs");
+	const { buildPermanentApkUrl } = await import("./apk-link.functions-Bh-BtZ_9.mjs");
 	const { resolveRequestOrigin } = await import("./apk-origin.server-Bve6vwr3.mjs");
 	const { assertSafeSmeeUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
@@ -495,4 +496,34 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		};
 	}
 });
-export { createBoardEvent_createServerFn_handler, deleteBoardEvent_createServerFn_handler, fetchCities_createServerFn_handler, fetchLiveStatus_createServerFn_handler, getBoardSnapshot_createServerFn_handler, pushMonitorFeed_createServerFn_handler, saveBoardPatch_createServerFn_handler };
+var getTuyaStatus_createServerFn_handler = createServerRpc({
+	id: "7546d81aaba596bdb9c434cf946336a0a2c16a9891f2655450e7505cd8c01249",
+	name: "getTuyaStatus",
+	filename: "src/lib/board.functions.ts"
+}, (opts) => getTuyaStatus.__executeServer(opts));
+var getTuyaStatus = createServerFn({ method: "GET" }).handler(getTuyaStatus_createServerFn_handler, async () => {
+	const { getTuyaBridgeStatus } = await import("./tuya.server-ZsV_twZw.mjs");
+	return getTuyaBridgeStatus();
+});
+var triggerDoorbellTest_createServerFn_handler = createServerRpc({
+	id: "266b6cbd524976867383f72e9f8b3ca899a8e66876b5691f93b1c5234a0e1630",
+	name: "triggerDoorbellTest",
+	filename: "src/lib/board.functions.ts"
+}, (opts) => triggerDoorbellTest.__executeServer(opts));
+var triggerDoorbellTest = createServerFn({ method: "POST" }).validator(object({
+	boardId: string().min(8).max(80).optional(),
+	boardCode: string().min(2).max(32).optional(),
+	title: string().trim().min(1).max(140).optional()
+})).handler(triggerDoorbellTest_createServerFn_handler, async ({ data }) => {
+	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
+	assertSameSiteRequest();
+	const { pushDoorbellToBoard } = await import("./tuya.server-ZsV_twZw.mjs");
+	return pushDoorbellToBoard({
+		boardId: data.boardId,
+		boardCode: data.boardCode,
+		title: data.title ?? "Klingel-Test (Haustür)",
+		source: "test",
+		durationSec: 25
+	});
+});
+export { createBoardEvent_createServerFn_handler, deleteBoardEvent_createServerFn_handler, fetchCities_createServerFn_handler, fetchLiveStatus_createServerFn_handler, getBoardSnapshot_createServerFn_handler, getTuyaStatus_createServerFn_handler, pushMonitorFeed_createServerFn_handler, saveBoardPatch_createServerFn_handler, triggerDoorbellTest_createServerFn_handler };

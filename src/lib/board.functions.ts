@@ -627,3 +627,39 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       return { ok: false, apkUrl };
     }
   });
+
+export const getTuyaStatus = createServerFn({ method: "GET" }).handler(
+  async (): Promise<import("./board-types").TuyaBridgeStatus> => {
+    const { getTuyaBridgeStatus } = await import("./tuya.server");
+    return getTuyaBridgeStatus();
+  },
+);
+
+export const triggerDoorbellTest = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      boardId: z.string().min(8).max(80).optional(),
+      boardCode: z.string().min(2).max(32).optional(),
+      title: z.string().trim().min(1).max(140).optional(),
+    }),
+  )
+  .handler(
+    async ({
+      data,
+    }): Promise<{
+      ok: boolean;
+      event: import("./board-types").DoorbellEvent | null;
+      error?: string;
+    }> => {
+      const { assertSameSiteRequest } = await import("./auth/isolation.server");
+      assertSameSiteRequest();
+      const { pushDoorbellToBoard } = await import("./tuya.server");
+      return pushDoorbellToBoard({
+        boardId: data.boardId,
+        boardCode: data.boardCode,
+        title: data.title ?? "Klingel-Test (Haustür)",
+        source: "test",
+        durationSec: 25,
+      });
+    },
+  );

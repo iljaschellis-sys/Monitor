@@ -1,1 +1,0 @@
-import{C as e,S as t,g as n,t as r}from"./index-CIT28IAB.js";import{n as i,o as a}from"./use-herd-CST93sff.js";var o=e(t()),s=n();function c(){let{code:e}=r.useParams(),t=i(e,{listenFeed:!0}),[n]=(0,o.useState)(()=>new Date().toISOString());return(0,s.jsx)(a,{herd:t,anchor:n,locked:!0})}export{c as component};

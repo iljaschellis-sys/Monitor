@@ -117,6 +117,74 @@ function apkPlugin(): Plugin {
   }
 }
 
+function tuyaPlugin(): Plugin {
+  return {
+    name: "app-builder:tuya-doorbell",
+    async configureServer(server) {
+      try {
+        const mod = (await server.ssrLoadModule("/src/lib/tuya.server.ts")) as {
+          ensureTuyaOpenMqStarted?: () => void;
+        };
+        mod.ensureTuyaOpenMqStarted?.();
+      } catch {
+        // ignore if Tuya env is not configured
+      }
+      server.middlewares.use(async (req, res, next) => {
+        const pathOnly = (req.url ?? "").split("?", 1)[0] ?? "";
+        if (pathOnly !== "/api/tuya/ring") {
+          next();
+          return;
+        }
+        try {
+          const chunks: Buffer[] = [];
+          let total = 0;
+          for await (const chunk of req) {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            total += buf.byteLength;
+            if (total > 256 * 1024) {
+              res.statusCode = 413;
+              res.setHeader("content-type", "application/json; charset=utf-8");
+              res.end(JSON.stringify({ ok: false, error: "Nutzlast zu groß." }));
+              return;
+            }
+            chunks.push(buf);
+          }
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(req.headers)) {
+            if (v === undefined) continue;
+            if (Array.isArray(v)) {
+              for (const item of v) headers.append(k, item);
+            } else {
+              headers.set(k, v);
+            }
+          }
+          const method = (req.method ?? "GET").toUpperCase();
+          const webReq = new Request(`http://127.0.0.1:3000${req.url ?? "/api/tuya/ring"}`, {
+            method,
+            headers,
+            body: method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks),
+          });
+          const mod = (await server.ssrLoadModule("/src/lib/tuya.server.ts")) as {
+            handleTuyaRingRequest: (r: Request) => Promise<Response>;
+          };
+          const response = await mod.handleTuyaRingRequest(webReq);
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch {
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader("content-type", "application/json; charset=utf-8");
+            res.end(JSON.stringify({ ok: false, error: "Interner Fehler." }));
+          }
+        }
+      });
+    },
+  };
+}
+
 function authPopupPlugin(): Plugin {
   return {
     name: "app-builder:auth-popup",
@@ -219,6 +287,7 @@ export default defineConfig(({ command, isPreview }) => ({
   plugins: [
     pgliteBootstrapPlugin(),
     apkPlugin(),
+    tuyaPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
     // Dev-only /__app-env, read by scripts/check-auth-invariant.mjs.

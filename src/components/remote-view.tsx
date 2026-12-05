@@ -1,9 +1,9 @@
-import { CalendarDays, Settings2, SlidersHorizontal, Trash2, Tv } from "lucide-react";
+import { BellRing, CalendarDays, Settings2, SlidersHorizontal, Trash2, Tv } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
-import { fetchCities } from "@/lib/board.functions";
-import { APK_RELEASE_URL, DEFAULT_PREFS, DEFAULT_SOLIX_URL, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
+import { fetchCities, getTuyaStatus } from "@/lib/board.functions";
+import { APK_RELEASE_URL, DEFAULT_PREFS, DEFAULT_SOLIX_URL, type BlockId, type BlockSize, type CityHit, type Slots, type TuyaBridgeStatus } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { manualToLive } from "@/lib/agenda";
 import { eventSortKey } from "@/lib/format";
@@ -631,6 +631,7 @@ function MorePane({ herd }: { herd: Herd }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <DoorbellCard feedUrl={herd.feedLink} onTest={herd.testDoorbell} />
       <FireTvLink
         feedUrl={herd.feedLink}
         onPush={herd.pushFeed}
@@ -799,6 +800,91 @@ function FireTvPreview({
           <MonitorView herd={herd} embedded anchor={anchor} />
         </div>
       </div>
+    </section>
+  );
+}
+
+function DoorbellCard({
+  feedUrl,
+  onTest,
+}: {
+  feedUrl: string;
+  onTest: () => Promise<boolean>;
+}) {
+  const [ringState, setRingState] = useState<"idle" | "sending" | "sent" | "err">("idle");
+  const [status, setStatus] = useState<TuyaBridgeStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getTuyaStatus()
+      .then((res) => {
+        if (!active || res instanceof Response || typeof res?.configured !== "boolean") return;
+        setStatus(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const triggerTest = async () => {
+    setRingState("sending");
+    const ok = await onTest();
+    setRingState(ok ? "sent" : "err");
+    window.setTimeout(() => setRingState("idle"), 2800);
+  };
+
+  const openMqLabel = !status
+    ? "Tuya-Status wird geprüft …"
+    : status.configured
+      ? status.openMqState === "connected"
+        ? `Verbunden (TuyaOpenMQ · ${status.region.toUpperCase()})`
+        : status.openMqState === "connecting"
+          ? `Verbindet mit TuyaOpenMQ (${status.region.toUpperCase()}) …`
+          : `TuyaOpenMQ aktiv (${status.region.toUpperCase()})`
+      : "TuyaOpenMQ wartet auf Server-Env-Variablen";
+
+  return (
+    <section className="card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="kicker">Türklingel · Bauhn / Tuya</p>
+          <p className="mt-1 text-sm font-medium">{openMqLabel}</p>
+        </div>
+        <BellRing className="size-4 shrink-0 text-accent" aria-hidden="true" />
+      </div>
+
+      <p className="mt-2 text-pretty text-sm text-muted">
+        Für akkubetriebene Tuya-Klingeln lauscht Herd passiv auf Klingelsignale (kein Dauer-Streaming, schont den Akku) und blendet das Popup 25 Sekunden auf Web-Monitor &amp; Fire TV ein.
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="btn"
+          disabled={!feedUrl || ringState === "sending"}
+          onClick={() => void triggerTest()}
+        >
+          <BellRing className="size-4" aria-hidden="true" />
+          {ringState === "sending"
+            ? "Klingelt …"
+            : ringState === "sent"
+              ? "Popup gesendet ✓"
+              : ringState === "err"
+                ? "Erneut testen"
+                : "Klingel testen"}
+        </button>
+        {status?.webhookConfigured ? (
+          <span className="text-xs text-muted">Webhook /api/tuya/ring aktiv</span>
+        ) : null}
+      </div>
+
+      <p className="mt-3 text-xs text-muted">
+        Server-Env: <code>TUYA_ACCESS_ID</code>, <code>TUYA_ACCESS_SECRET</code>, <code>TUYA_DEVICE_ID</code>, <code>TUYA_REGION=eu</code> (optional <code>TUYA_BOARD_CODE</code>, <code>TUYA_WEBHOOK_SECRET</code>).
+      </p>
+      {status?.lastError ? (
+        <p className="mt-1 text-xs text-alert">{status.lastError}</p>
+      ) : null}
     </section>
   );
 }

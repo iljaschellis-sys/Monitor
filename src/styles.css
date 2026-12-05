@@ -1113,6 +1113,178 @@
   border-color: var(--herd-accent);
 }
 
+/* ==========================================
+   Doorbell Popup Overlay (Web Monitor)
+   ========================================== */
+.ed-doorbell-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5em;
+  background: rgba(12, 13, 16, 0.72);
+  backdrop-filter: blur(10px);
+  animation: ed-doorbell-in 220ms ease-out;
+}
+
+.ed-stage-embedded .ed-doorbell-overlay {
+  position: absolute;
+}
+
+@keyframes ed-doorbell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ed-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  75% { transform: rotate(4deg); }
+}
+
+.ed-doorbell-card {
+  position: relative;
+  width: min(44em, 100%);
+  max-height: 90%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--ed-radius) * 1.35);
+  border: 2px solid var(--ed-accent);
+  background: var(--ed-bg);
+  color: var(--ed-ink);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+}
+
+.ed-doorbell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 1em 1.3em;
+  border-bottom: 1px solid var(--ed-faint);
+  background: var(--ed-sidebar);
+}
+
+.ed-doorbell-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65em;
+  min-width: 0;
+}
+
+.ed-doorbell-icon-wrap {
+  width: 2.3em;
+  height: 2.3em;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ed-accent);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.ed-doorbell-ringing {
+  animation: ed-bell-ring 1.1s ease-in-out infinite;
+}
+
+.ed-doorbell-title {
+  font-family: var(--ed-font-display);
+  font-size: 1.75em;
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0.1em 0 0;
+}
+
+.ed-doorbell-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #121418;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ed-doorbell-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ed-doorbell-standby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  padding: 1.5em;
+  text-align: center;
+  color: rgba(247, 244, 238, 0.86);
+}
+
+.ed-doorbell-standby p {
+  font-size: 0.9em;
+  color: rgba(247, 244, 238, 0.65);
+  max-width: 30em;
+}
+
+.ed-doorbell-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.85em 1.3em;
+  border-top: 1px solid var(--ed-faint);
+  background: var(--ed-sidebar);
+}
+
+.ed-doorbell-dismiss {
+  border: 1px solid var(--ed-faint);
+  border-radius: calc(var(--ed-radius) * 0.8);
+  background: var(--ed-ink);
+  color: var(--ed-bg);
+  font-family: var(--font-mono);
+  font-size: calc(0.76 * var(--ed-base));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.65em 1.25em;
+  min-height: 40px;
+}
+
+.ed-doorbell-dismiss:hover,
+.ed-doorbell-dismiss:focus-visible {
+  background: var(--ed-accent);
+  color: #ffffff;
+  outline: none;
+}
+
+.ed-doorbell-progress {
+  height: 0.28em;
+  width: 100%;
+  background: var(--ed-faint);
+}
+
+.ed-doorbell-progress-bar {
+  height: 100%;
+  background: var(--ed-accent);
+  transition: width 250ms linear;
+}
+
 .flow {
   display: flex;
   flex-direction: column;

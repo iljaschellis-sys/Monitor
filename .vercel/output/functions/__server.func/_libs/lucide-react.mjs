@@ -157,6 +157,30 @@ var BatteryMedium = createLucideIcon("battery-medium", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var BellRing = createLucideIcon("bell-ring", [
+	["path", {
+		d: "M10.268 21a2 2 0 0 0 3.464 0",
+		key: "vwvbt9"
+	}],
+	["path", {
+		d: "M22 8c0-2.3-.8-4.3-2-6",
+		key: "5bb3ad"
+	}],
+	["path", {
+		d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+		key: "11g9vi"
+	}],
+	["path", {
+		d: "M4 2C2.8 3.7 2 5.7 2 8",
+		key: "tap9e0"
+	}]
+]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var CalendarDays = createLucideIcon("calendar-days", [
 	["path", {
 		d: "M8 2v4",
@@ -203,6 +227,21 @@ var CalendarDays = createLucideIcon("calendar-days", [
 		key: "kzsmim"
 	}]
 ]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Camera = createLucideIcon("camera", [["path", {
+	d: "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z",
+	key: "1tc9qg"
+}], ["circle", {
+	cx: "12",
+	cy: "13",
+	r: "3",
+	key: "1vg3eu"
+}]]);
 /**
 * @license lucide-react v0.510.0 - ISC
 *
@@ -739,8 +778,21 @@ var Tv = createLucideIcon("tv", [["rect", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var X = createLucideIcon("x", [["path", {
+	d: "M18 6 6 18",
+	key: "1bl5f8"
+}], ["path", {
+	d: "m6 6 12 12",
+	key: "d8bk6v"
+}]]);
+/**
+* @license lucide-react v0.510.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Zap = createLucideIcon("zap", [["path", {
 	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
 	key: "1xq2db"
 }]]);
-export { ArrowUpFromLine as C, BatteryMedium as S, CloudFog as _, SunMedium as a, Check as b, Settings2 as c, Euro as d, Cloud as f, CloudLightning as g, CloudRain as h, Sun as i, Palette as l, CloudSnow as m, Tv as n, Smartphone as o, CloudSun as p, Trash2 as r, SlidersHorizontal as s, Zap as t, House as u, CloudDrizzle as v, ArrowDownToLine as w, CalendarDays as x, Clock3 as y };
+export { CalendarDays as C, ArrowDownToLine as D, ArrowUpFromLine as E, Camera as S, BatteryMedium as T, CloudLightning as _, Sun as a, Clock3 as b, SlidersHorizontal as c, House as d, Euro as f, CloudRain as g, CloudSnow as h, Trash2 as i, Settings2 as l, CloudSun as m, X as n, SunMedium as o, Cloud as p, Tv as r, Smartphone as s, Zap as t, Palette as u, CloudFog as v, BellRing as w, Check as x, CloudDrizzle as y };

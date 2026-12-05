@@ -1,4 +1,4 @@
-// node_modules/.nitro/vite/services/ssr/assets/solix-Dl8u1eCt.js
+// node_modules/.nitro/vite/services/ssr/assets/solix-DYzlyzkj.js
 var APK_RELEASE_URL = "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
 var DEFAULT_TOOLS = {
 	clock: true,
@@ -19,6 +19,7 @@ var DEFAULT_PREFS = {
 	tools: { ...DEFAULT_TOOLS },
 	look: {
 		monitor: "spalte",
+		trioBlock: false,
 		days: 2,
 		allDay: true,
 		photoPlace: "off",

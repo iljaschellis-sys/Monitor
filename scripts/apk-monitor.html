@@ -733,10 +733,166 @@ html, body {
 .flow-live { stroke-dasharray: 8 6; animation: flow-move 1.6s linear infinite; }
 .flow-extra { font-family: var(--font-mono); font-size: calc(0.72 * var(--ed-base)); color: var(--ed-muted); }
 @keyframes flow-move { to { stroke-dashoffset: -28; } }
+@keyframes ed-doorbell-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ed-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  75% { transform: rotate(4deg); }
+}
+.ed-doorbell-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5em;
+  background: rgba(12, 13, 16, 0.74);
+  animation: ed-doorbell-in 220ms ease-out;
+}
+.ed-doorbell-card {
+  width: min(44em, 100%);
+  max-height: 90vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--ed-radius) * 1.35);
+  border: 2px solid var(--ed-accent);
+  background: var(--ed-bg);
+  color: var(--ed-ink);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.5);
+}
+.ed-doorbell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 1em 1.3em;
+  border-bottom: 1px solid var(--ed-faint);
+  background: var(--ed-sidebar);
+}
+.ed-doorbell-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  min-width: 0;
+}
+.ed-doorbell-icon-wrap {
+  width: 2.3em;
+  height: 2.3em;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ed-accent);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.ed-doorbell-ringing {
+  display: inline-block;
+  animation: ed-bell-ring 1.1s ease-in-out infinite;
+}
+.ed-doorbell-title {
+  font-family: var(--ed-font-display);
+  font-size: 1.75em;
+  font-weight: 600;
+  line-height: 1.1;
+  margin-top: 0.1em;
+}
+.ed-doorbell-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #121418;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ed-doorbell-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ed-doorbell-standby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  padding: 1.5em;
+  text-align: center;
+  color: rgba(247, 244, 238, 0.88);
+}
+.ed-doorbell-standby p {
+  font-size: 0.9em;
+  color: rgba(247, 244, 238, 0.66);
+  max-width: 30em;
+}
+.ed-doorbell-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.85em 1.3em;
+  border-top: 1px solid var(--ed-faint);
+  background: var(--ed-sidebar);
+}
+.ed-doorbell-dismiss {
+  border: 1px solid var(--ed-faint);
+  border-radius: calc(var(--ed-radius) * 0.8);
+  background: var(--ed-ink);
+  color: var(--ed-bg);
+  font-family: var(--font-mono);
+  font-size: calc(0.76 * var(--ed-base));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.65em 1.25em;
+  cursor: pointer;
+}
+.ed-doorbell-progress {
+  height: 0.28em;
+  width: 100%;
+  background: var(--ed-faint);
+}
+.ed-doorbell-progress-bar {
+  height: 100%;
+  background: var(--ed-accent);
+  transition: width 250ms linear;
+}
 </style>
 </head>
 <body>
 <div id="stage" class="ed-stage ed-tv-safe" data-variation="editorial" data-format="wide">
+  <div id="doorbellOverlay" class="ed-doorbell-overlay" role="dialog" aria-modal="true" aria-live="assertive" hidden>
+    <div id="doorbellCard" class="ed-doorbell-card">
+      <div class="ed-doorbell-head">
+        <div class="ed-doorbell-badge">
+          <span class="ed-doorbell-icon-wrap" aria-hidden="true">
+            <svg class="ed-doorbell-ringing" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>
+          </span>
+          <div>
+            <div id="doorbellSourceLabel" class="ed-meta-label">Bauhn · Haustür</div>
+            <h2 id="doorbellTitle" class="ed-doorbell-title">Es klingelt an der Haustür</h2>
+          </div>
+        </div>
+        <span id="doorbellCountdown" class="ed-meta-label">25 s</span>
+      </div>
+      <div id="doorbellMedia" class="ed-doorbell-media"></div>
+      <div class="ed-doorbell-foot">
+        <span class="ed-meta-label">Automatisch ausblenden · OK / Zurück schließt sofort</span>
+        <button id="doorbellDismissBtn" type="button" class="ed-doorbell-dismiss">Schließen</button>
+      </div>
+      <div class="ed-doorbell-progress"><div id="doorbellProgressBar" class="ed-doorbell-progress-bar" style="width:100%"></div></div>
+    </div>
+  </div>
   <!-- Unified Trio Block Layout ("trioBlock") -->
   <div id="trioView" class="ed-trio-stage" hidden>
     <header id="trioHeader" class="ed-trio-block">
@@ -1301,6 +1457,10 @@ function setHidden(id, hide) {
 function apply(rawInput, fromRemote) {
   if (!rawInput || typeof rawInput !== "object") return;
   const data = Object.assign({}, rawInput);
+  if (data.doorbell && typeof data.doorbell === "object") {
+    applyDoorbell(data.doorbell);
+    delete data.doorbell;
+  }
 
   if (fromRemote) {
     const incomingSolixUrl = typeof data.solixUrl === "string" ? normalizeSolixUrl(data.solixUrl) : state.solixUrl;
@@ -1445,8 +1605,144 @@ function apply(rawInput, fromRemote) {
   tick();
 }
 
+const seenDoorbellIds = {};
+let doorbellAutoTimer = 0;
+let doorbellTickTimer = 0;
+
+function safeDoorbellImage(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s.indexOf("data:") === 0) {
+    if (s.length > 750000) return "";
+    return /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s) ? s : "";
+  }
+  if (s.length > 2048 || /["'\\<>\s]/.test(s)) return "";
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+    const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+    if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" || host.indexOf("169.254.") === 0 || host.indexOf("10.") === 0 || host.indexOf("192.168.") === 0 || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+      return "";
+    }
+    return parsed.toString();
+  } catch (e) {
+    return "";
+  }
+}
+
+function playDoorbellChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [659.25, 523.25].forEach(function (freq, idx) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = ctx.currentTime + idx * 0.24;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.48);
+    });
+    window.setTimeout(function () {
+      try { if (ctx && typeof ctx.close === "function") ctx.close(); } catch (e) {}
+    }, 1200);
+  } catch (e) {}
+}
+
+function dismissDoorbell() {
+  if (doorbellAutoTimer) { window.clearTimeout(doorbellAutoTimer); doorbellAutoTimer = 0; }
+  if (doorbellTickTimer) { window.clearInterval(doorbellTickTimer); doorbellTickTimer = 0; }
+  const overlay = document.getElementById("doorbellOverlay");
+  if (overlay) overlay.hidden = true;
+}
+
+function applyDoorbell(raw) {
+  if (!raw || typeof raw !== "object") return;
+  const id = typeof raw.id === "string" ? raw.id.trim() : "";
+  if (!id || !/^[A-Za-z0-9_.:-]{1,120}$/.test(id) || seenDoorbellIds[id]) return;
+  const parsedAt = typeof raw.at === "string" ? Date.parse(raw.at) : NaN;
+  const nowMs = Date.now();
+  if (Number.isNaN(parsedAt) || parsedAt < nowMs - 90000 || parsedAt > nowMs + 60000) return;
+  seenDoorbellIds[id] = parsedAt;
+
+  const title = (typeof raw.title === "string" ? raw.title.trim() : "") || "Es klingelt an der Haustür";
+  const source = raw.source === "test" ? "Testsignal" : raw.source === "webhook" ? "Haustür · Bridge" : "Bauhn · Tuya Cloud";
+  const durSec = typeof raw.durationSec === "number" && isFinite(raw.durationSec)
+    ? Math.max(5, Math.min(60, Math.round(raw.durationSec)))
+    : 25;
+
+  let timeStr = "";
+  try {
+    const p = zonedClockParts(state.tz || "Europe/Berlin", new Date(parsedAt));
+    timeStr = " · " + pad(p.hour) + ":" + pad(p.minute) + ":" + pad(p.second);
+  } catch (e) {}
+
+  const overlay = document.getElementById("doorbellOverlay");
+  const srcEl = document.getElementById("doorbellSourceLabel");
+  const titleEl = document.getElementById("doorbellTitle");
+  const mediaEl = document.getElementById("doorbellMedia");
+  const countEl = document.getElementById("doorbellCountdown");
+  const barEl = document.getElementById("doorbellProgressBar");
+  const dismissBtn = document.getElementById("doorbellDismissBtn");
+  if (!overlay || !mediaEl) return;
+
+  if (srcEl) srcEl.textContent = source + timeStr;
+  if (titleEl) titleEl.textContent = title.slice(0, 140);
+
+  const safeImg = safeDoorbellImage(raw.image);
+  if (safeImg) {
+    mediaEl.innerHTML = '<img class="ed-doorbell-img" alt="Türklingel-Schnappschuss" src="' + esc(safeImg) + '">';
+  } else {
+    const headline = raw.source === "test" ? "Klingel-Test aktiv" : "Klingelsignal empfangen";
+    const sub = raw.source === "test"
+      ? "Bei echtem Klingeln der Bauhn-Kamera erscheint hier automatisch das entschlüsselte Tuya-Bild."
+      : "Die akkubetriebene Türklingel hat ausgelöst (kein Vorschaubild in diesem Ereignis).";
+    mediaEl.innerHTML = '<div class="ed-doorbell-standby"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><strong>' + esc(headline) + '</strong><p>' + esc(sub) + '</p></div>';
+  }
+
+  if (doorbellAutoTimer) window.clearTimeout(doorbellAutoTimer);
+  if (doorbellTickTimer) window.clearInterval(doorbellTickTimer);
+  const startAt = Date.now();
+  const updateTimer = function () {
+    const elapsed = Math.floor((Date.now() - startAt) / 1000);
+    const left = Math.max(0, durSec - elapsed);
+    if (countEl) countEl.textContent = left + " s";
+    if (barEl) barEl.style.width = Math.max(0, Math.min(100, Math.round((left / durSec) * 100))) + "%";
+  };
+  updateTimer();
+  overlay.hidden = false;
+  if (dismissBtn && typeof dismissBtn.focus === "function") dismissBtn.focus();
+  playDoorbellChime();
+
+  doorbellTickTimer = window.setInterval(updateTimer, 250);
+  doorbellAutoTimer = window.setTimeout(dismissDoorbell, durSec * 1000);
+}
+
+(function wireDoorbellDismiss() {
+  const overlay = document.getElementById("doorbellOverlay");
+  const card = document.getElementById("doorbellCard");
+  const btn = document.getElementById("doorbellDismissBtn");
+  if (overlay) overlay.addEventListener("click", dismissDoorbell);
+  if (card) card.addEventListener("click", function (ev) { ev.stopPropagation(); });
+  if (btn) btn.addEventListener("click", dismissDoorbell);
+})();
+
 document.addEventListener("keydown", function (ev) {
   const key = ev.keyCode || ev.which;
+  const overlay = document.getElementById("doorbellOverlay");
+  if (overlay && !overlay.hidden) {
+    if (key === 4 || key === 8 || key === 13 || key === 23 || key === 27 || key === 32 || key === 66 || ev.key === "Escape" || ev.key === "Enter" || ev.key === " " || ev.key === "Backspace") {
+      ev.preventDefault();
+      dismissDoorbell();
+      return;
+    }
+  }
   if (key !== 21 && key !== 22 && ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
   ev.preventDefault();
   const cur = chosenChart(phoneChart);
@@ -2025,8 +2321,13 @@ if (/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(FEED)) {
         const msg = JSON.parse(ev.data);
         let body = msg && msg.body;
         if (typeof body === "string") body = JSON.parse(body);
-        if (body && typeof body === "object" && (body.tz || body.look || body.tools || body.events)) {
-          apply(body, true);
+        if (body && typeof body === "object") {
+          if (body.doorbell && typeof body.doorbell === "object") {
+            applyDoorbell(body.doorbell);
+          }
+          if (body.tz || body.look || body.tools || body.events || body.manualEvents || body.weather || body.solix) {
+            apply(body, true);
+          }
         }
       } catch (e) {}
     };

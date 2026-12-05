@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { createCipheriv, randomBytes } from "node:crypto";
+import { afterEach, describe, it } from "node:test";
+import { normalizeDoorbellEvent, safeDoorbellImageUrl } from "./doorbell.ts";
+import {
+  computeTuyaOpenMqPassword,
+  decryptTuyaOpenMqData,
+  decryptTuyaPicBuffer,
+  encryptTestAes128EcbForTests,
+  extractTuyaDoorbellSignal,
+  handleTuyaRingRequest,
+  isAllowedTuyaMediaHost,
+  verifyWebhookSecret,
+} from "./tuya.server.ts";
+
+const SAVED_ENV = {
+  TUYA_WEBHOOK_SECRET: process.env.TUYA_WEBHOOK_SECRET,
+  TUYA_DEVICE_ID: process.env.TUYA_DEVICE_ID,
+};
+
+afterEach(() => {
+  if (SAVED_ENV.TUYA_WEBHOOK_SECRET === undefined) {
+    delete process.env.TUYA_WEBHOOK_SECRET;
+  } else {
+    process.env.TUYA_WEBHOOK_SECRET = SAVED_ENV.TUYA_WEBHOOK_SECRET;
+  }
+  if (SAVED_ENV.TUYA_DEVICE_ID === undefined) {
+    delete process.env.TUYA_DEVICE_ID;
+  } else {
+    process.env.TUYA_DEVICE_ID = SAVED_ENV.TUYA_DEVICE_ID;
+  }
+});
+
+describe("doorbell normalization and image safety", () => {
+  it("allows safe https and raster base64 images and blocks dangerous URIs", () => {
+    assert.equal(
+      safeDoorbellImageUrl("https://cdn.example.com/snap.jpg"),
+      "https://cdn.example.com/snap.jpg",
+    );
+    assert.equal(
+      safeDoorbellImageUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="),
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    );
+    assert.equal(safeDoorbellImageUrl("data:image/svg+xml;utf8,<svg></svg>"), "");
+    assert.equal(safeDoorbellImageUrl("javascript:alert(1)"), "");
+    assert.equal(safeDoorbellImageUrl("http://192.168.1.50/snap.jpg"), "");
+    assert.equal(safeDoorbellImageUrl("https://127.0.0.1/snap.jpg"), "");
+    assert.equal(safeDoorbellImageUrl("https://user:pass@example.com/a.jpg"), "");
+  });
+
+  it("drops stale doorbell events older than 90 seconds", () => {
+    const now = Date.now();
+    assert.equal(
+      normalizeDoorbellEvent(
+        {
+          id: "ring-old-1",
+          at: new Date(now - 120_000).toISOString(),
+          title: "Alt",
+          source: "tuya",
+        },
+        now,
+      ),
+      null,
+    );
+    const fresh = normalizeDoorbellEvent(
+      {
+        id: "ring-fresh-1",
+        at: new Date(now - 5_000).toISOString(),
+        title: "  Es klingelt  ",
+        source: "test",
+        durationSec: 25,
+      },
+      now,
+    );
+    assert.ok(fresh);
+    assert.equal(fresh.title, "Es klingelt");
+    assert.equal(fresh.source, "test");
+  });
+});
+
+describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => {
+  const accessId = "testaccessid123456";
+  const accessSecret = "0123456789abcdef0123456789abcdef";
+
+  it("derives deterministic 16-char TuyaOpenMQ password", () => {
+    const pw = computeTuyaOpenMqPassword(accessId, accessSecret);
+    assert.equal(pw.length, 16);
+    assert.match(pw, /^[0-9a-f]{16}$/);
+  });
+
+  it("decrypts AES-128-ECB OpenMQ payload and extracts doorbell_pic metadata", () => {
+    const picMeta = {
+      v: "3.0",
+      bucket: "ty-eu-storage30-pic",
+      files: [["/cam-1/detect/snap.jpeg", "11b4aee9820c8060"]],
+    };
+    const inner = {
+      devId: "bf_bauhn_doorbell_01",
+      status: [
+        {
+          code: "doorbell_pic",
+          value: Buffer.from(JSON.stringify(picMeta), "utf8").toString("base64"),
+          t: Date.now(),
+        },
+      ],
+    };
+
+    const cipherB64 = encryptTestAes128EcbForTests(inner, accessSecret);
+    const decrypted = decryptTuyaOpenMqData(cipherB64, accessSecret, "aes_ecb");
+    const signal = extractTuyaDoorbellSignal(
+      decrypted,
+      new Set(["bf_bauhn_doorbell_01"]),
+    );
+    assert.ok(signal);
+    assert.equal(signal.deviceId, "bf_bauhn_doorbell_01");
+    assert.equal(signal.hasPic, true);
+    assert.equal(signal.picRef?.bucket, "ty-eu-storage30-pic");
+    assert.equal(signal.picRef?.path, "/cam-1/detect/snap.jpeg");
+    assert.equal(signal.picRef?.key, "11b4aee9820c8060");
+  });
+
+  it("ignores unrelated battery telemetry and other device IDs", () => {
+    const nonRing = extractTuyaDoorbellSignal(
+      {
+        devId: "bf_bauhn_doorbell_01",
+        status: [{ code: "wireless_electricity", value: 88 }],
+      },
+      new Set(["bf_bauhn_doorbell_01"]),
+    );
+    assert.equal(nonRing, null);
+
+    const otherDev = extractTuyaDoorbellSignal(
+      {
+        devId: "other_dev",
+        status: [{ code: "ac_doorbell", value: true }],
+      },
+      new Set(["bf_bauhn_doorbell_01"]),
+    );
+    assert.equal(otherDev, null);
+  });
+
+  it("decrypts 64-byte header + AES-128-CBC JPEG snapshot buffer", () => {
+    const keyStr = "11b4aee9820c8060";
+    const iv = randomBytes(16);
+    const fakeJpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      Buffer.from("MOCK_JPEG_DATA_FOR_UNIT_TEST", "utf8"),
+    ]);
+    const cipher = createCipheriv(
+      "aes-128-cbc",
+      Buffer.from(keyStr, "utf8"),
+      iv,
+    );
+    const enc = Buffer.concat([cipher.update(fakeJpeg), cipher.final()]);
+
+    const header = Buffer.alloc(64);
+    iv.copy(header, 4);
+    const container = Buffer.concat([header, enc]);
+
+    const dataUrl = decryptTuyaPicBuffer(container, keyStr);
+    assert.ok(dataUrl.startsWith("data:image/jpeg;base64,"));
+    assert.equal(decryptTuyaPicBuffer(container, "wrong_key_123456"), "");
+  });
+
+  it("restricts Tuya media download hosts to known Tuya/OSS/S3 domains", () => {
+    assert.equal(
+      isAllowedTuyaMediaHost("ty-eu-storage30-pic.s3.eu-central-1.amazonaws.com"),
+      true,
+    );
+    assert.equal(isAllowedTuyaMediaHost("evil-server.example.net"), false);
+  });
+});
+
+describe("Tuya webhook authentication & request validation", () => {
+  it("verifies webhook secret with constant-time comparison", () => {
+    const secret = "super-secret-doorbell-token-1234";
+    assert.equal(verifyWebhookSecret(secret, secret), true);
+    assert.equal(verifyWebhookSecret("wrong-secret-token-1234", secret), false);
+    assert.equal(verifyWebhookSecret("short", "short"), false);
+  });
+
+  it("fails closed with 503 when TUYA_WEBHOOK_SECRET is unset and 401 on wrong token", async () => {
+    delete process.env.TUYA_WEBHOOK_SECRET;
+    const req1 = new Request("http://127.0.0.1:3000/api/tuya/ring", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Test" }),
+    });
+    const res1 = await handleTuyaRingRequest(req1);
+    assert.equal(res1.status, 503);
+
+    process.env.TUYA_WEBHOOK_SECRET = "my-strong-tuya-webhook-secret-999";
+    const req2 = new Request("http://127.0.0.1:3000/api/tuya/ring", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer wrong-token-value",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ title: "Test" }),
+    });
+    const res2 = await handleTuyaRingRequest(req2);
+    assert.equal(res2.status, 401);
+  });
+});
