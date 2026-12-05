@@ -12,7 +12,7 @@ import { normalizeIcsUrl } from "@/lib/ics";
 import { BLOCKS, DESIGN_VARIATIONS, MONITOR_LAYOUTS, SOLIX_CHARTS, normalizeMonitor, normalizeSlots, normalizeSolixChart, normalizeVariation, shellLook } from "@/lib/look";
 import { normalizeSolixUrl } from "@/lib/solix";
 import { STOCK_THEMES } from "@/lib/stock";
-import { searchBrowserCities, type Herd } from "@/lib/use-herd";
+import { createRandomSmeeUrl, isSafeSmeeUrl, searchBrowserCities, type Herd } from "@/lib/use-herd";
 
 type Tab = "cal" | "look" | "more";
 
@@ -211,7 +211,7 @@ function FireTvLink({
             className="btn self-start"
             onClick={() => {
               const trimmed = draftLink.trim();
-              if (!/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,}$/.test(trimmed)) {
+              if (!isSafeSmeeUrl(trimmed)) {
                 setLinkError("Bitte einen gültigen https://smee.io/... Link eingeben.");
                 return;
               }
@@ -227,6 +227,25 @@ function FireTvLink({
       ) : (
         <p className="text-sm text-muted">Link wird erzeugt …</p>
       )}
+      {/^https:\/\/smee\.io\/herd-[a-z0-9_-]{1,10}$/i.test(feedUrl.trim()) ? (
+        <div className="mt-3 rounded-[var(--herd-radius)] border border-line bg-surface p-3 text-xs text-muted">
+          <p className="font-medium text-ink">Hinweis zur Sicherheit: Standard-Link aktiv</p>
+          <p className="mt-1">
+            Dieser kurze Link ist erratbar. Erzeuge einen langen privaten Monitor-Link und trage ihn einmalig am Fire TV Stick ein.
+          </p>
+          <button
+            type="button"
+            className="btn mt-2"
+            onClick={() => {
+              const next = createRandomSmeeUrl();
+              setDraftLink(next);
+              void onSaveFeedUrl(next).then(() => onPush());
+            }}
+          >
+            Neuen privaten Link erzeugen
+          </button>
+        </div>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="btn" disabled={!feedUrl} onClick={() => copy(feedUrl, "link")}>
           {copied === "link" ? "Kopiert" : "Monitor-Link kopieren"}

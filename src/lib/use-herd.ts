@@ -69,6 +69,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+export function isSafeSmeeUrl(raw: string): boolean {
+  return /^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(raw.trim());
+}
+
+export function createRandomSmeeUrl(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `https://smee.io/herd-${hex}`;
+  }
+  const fallback = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.slice(0, 24);
+  return `https://smee.io/herd-${fallback.padEnd(24, "0")}`;
+}
+
 function makeDefaultSnap(code?: string): BoardSnap {
   const cleanCode =
     code?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "HERD0001";
@@ -93,7 +108,7 @@ function makeDefaultSnap(code?: string): BoardSnap {
         tools: { ...DEFAULT_TOOLS },
         look: { ...DEFAULT_PREFS.look },
         solix: { jsonUrl: DEFAULT_SOLIX_URL },
-        smeeUrl: `https://smee.io/herd-${cleanCode.toLowerCase()}`,
+        smeeUrl: createRandomSmeeUrl(),
       },
       createdAt: now,
     },
@@ -143,7 +158,7 @@ function normalizeSnap(raw: unknown, code?: string): BoardSnap | null {
   }
   const fallback = makeDefaultSnap(code ?? rawBoard.code);
   const prefs = normalizePrefs(rawBoard.prefs);
-  if (!prefs.smeeUrl) {
+  if (!prefs.smeeUrl || !isSafeSmeeUrl(prefs.smeeUrl)) {
     prefs.smeeUrl = fallback.board.prefs.smeeUrl;
   }
   return {
@@ -172,7 +187,9 @@ function readLocalSnap(code?: string): BoardSnap {
       // ignore storage errors
     }
   }
-  return makeDefaultSnap(code);
+  const fresh = makeDefaultSnap(code);
+  writeLocalSnap(fresh);
+  return fresh;
 }
 
 function writeLocalSnap(snap: BoardSnap): void {
@@ -604,7 +621,7 @@ export function useHerd(
       }
 
       const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
-      if (!smeeUrl.startsWith("https://smee.io/")) {
+      if (!isSafeSmeeUrl(smeeUrl)) {
         return false;
       }
       try {
@@ -641,7 +658,7 @@ export function useHerd(
   // Listen to live Smee updates in Monitor mode (/ and /tv/$code)
   const smeeListenUrl = prefs?.smeeUrl ?? "";
   useEffect(() => {
-    if (!listenFeed || !smeeListenUrl.startsWith("https://smee.io/")) return;
+    if (!listenFeed || !isSafeSmeeUrl(smeeListenUrl)) return;
     let source: EventSource | null = null;
     let wait = 1000;
     let timer: number | undefined;

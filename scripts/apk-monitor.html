@@ -814,9 +814,17 @@ function skyMark(code) {
 
 function safeBgUrl(raw) {
   const s = String(raw || "").trim();
-  if (!s) return "";
-  if (s.indexOf("https://") === 0 || s.indexOf("data:image/svg+xml") === 0) {
-    if (/["'\\<>\s]/.test(s)) return "";
+  if (!s || s.length > 2048 || /["'\\<>\s]/.test(s)) return "";
+  if (s.indexOf("https://") === 0) {
+    const authority = s.slice(8).split("/", 1)[0];
+    if (authority.indexOf("@") >= 0) return "";
+    return s;
+  }
+  if (s.indexOf("data:image/svg+xml;utf8,") === 0) {
+    const lower = decodeURIComponent(s).toLowerCase();
+    if (lower.indexOf("<script") >= 0 || /\bon[a-z]+\s*=/.test(lower) || lower.indexOf("javascript:") >= 0) {
+      return "";
+    }
     return s;
   }
   return "";
@@ -1004,17 +1012,36 @@ function renderWeatherHtml(w, city, compact) {
     + '<div class="ed-weather-details">' + body + '</div></div>';
 }
 
+function isSafeFeedEndpoint(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 2048 || /\s/.test(s)) return "";
+  let parsed;
+  try {
+    parsed = new URL(s);
+  } catch (e) {
+    return "";
+  }
+  if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.username || parsed.password) {
+    return "";
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" || host.indexOf("169.254.") === 0 || host.endsWith(".localhost") || host.endsWith(".internal")) {
+    return "";
+  }
+  return parsed.toString();
+}
+
 function normalizeIcsUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
-  return s.replace(/^webcals?:\/\//i, "https://");
+  return isSafeFeedEndpoint(s.replace(/^webcals?:\/\//i, "https://"));
 }
 
 function normalizeSolixUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
-  if (/^https?:\/\//i.test(s)) return s;
-  return "https://" + s;
+  const candidate = /^https?:\/\//i.test(s) ? s : "https://" + s;
+  return isSafeFeedEndpoint(candidate);
 }
 
 function ymdInZone(iso, tzOverride) {
@@ -1193,8 +1220,10 @@ function apply(rawInput, fromRemote) {
   const stage = document.getElementById("stage");
   stage.dataset.variation = variation;
 
+  const ALLOWED_LAYOUTS = ["spalte", "buehne", "leiste", "kacheln", "poster", "fokus", "streifen", "rahmen", "stapel", "wetter", "woche", "notiz"];
   const trioBlock = look.trioBlock === true;
-  const layout = look.layout && look.layout !== "frei" ? look.layout : (look.monitor && look.monitor !== "frei" ? look.monitor : "spalte");
+  const rawLayout = look.layout && look.layout !== "frei" ? look.layout : (look.monitor && look.monitor !== "frei" ? look.monitor : "spalte");
+  const layout = ALLOWED_LAYOUTS.indexOf(rawLayout) >= 0 ? rawLayout : "spalte";
   const trioView = document.getElementById("trioView");
   const splitView = document.getElementById("splitView");
   const gridView = document.getElementById("gridView");
@@ -1258,7 +1287,10 @@ function apply(rawInput, fromRemote) {
     window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: normalizeIcsUrl(state.ics || ""), solix: state.solixUrl || "" }));
   }
   if (data.apkUrl && window.Monitor && window.Monitor.apk) {
-    window.Monitor.apk(String(data.apkUrl));
+    const safeApk = String(data.apkUrl).trim();
+    if (/^https:\/\/github\.com\/iljaschellis-sys\/Monitor\/releases\/download\//.test(safeApk)) {
+      window.Monitor.apk(safeApk);
+    }
   }
 
   const weatherHtml = renderWeatherHtml(data.weather, state.city, false);
@@ -1782,7 +1814,7 @@ setInterval(tick, 1000);
 pollSolixFallback();
 setInterval(pollSolixFallback, 5000);
 
-if (FEED.indexOf("https://smee.io/") === 0) {
+if (/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(FEED)) {
   let wait = 1000;
   let activeSource = null;
   let retryTimer = 0;
