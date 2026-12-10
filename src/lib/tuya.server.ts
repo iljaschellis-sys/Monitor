@@ -153,6 +153,24 @@ export function computeTuyaOpenMqPassword(
   return combinedMd5.slice(8, 24);
 }
 
+function tryDecryptGcm(rawBuf: Buffer, keyBuf: Buffer): string {
+  if (rawBuf.length < 28) {
+    throw new Error("Ungültige GCM-Nutzlast.");
+  }
+  const nonce = rawBuf.subarray(0, 12);
+  const tag = rawBuf.subarray(rawBuf.length - 16);
+  const cipher = rawBuf.subarray(12, rawBuf.length - 16);
+  const decipher = createDecipheriv("aes-128-gcm", keyBuf, nonce);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(cipher), decipher.final()]).toString("utf8");
+}
+
+function tryDecryptEcb(rawBuf: Buffer, keyBuf: Buffer): string {
+  const decipher = createDecipheriv("aes-128-ecb", keyBuf, null);
+  decipher.setAutoPadding(true);
+  return Buffer.concat([decipher.update(rawBuf), decipher.final()]).toString("utf8");
+}
+
 export function decryptTuyaOpenMqData(
   base64Cipher: string,
   accessSecret: string,
@@ -167,25 +185,24 @@ export function decryptTuyaOpenMqData(
     throw new Error("Leere verschlüsselte Nutzlast.");
   }
 
+  const mode = (encryptType ?? "").trim().toLowerCase();
   let utf8Text = "";
-  if (encryptType === "aes_gcm") {
-    if (rawBuf.length < 28) {
-      throw new Error("Ungültige GCM-Nutzlast.");
+  if (mode === "aes_gcm" || mode === "gcm") {
+    utf8Text = tryDecryptGcm(rawBuf, keyBuf);
+  } else if (mode === "aes_ecb" || mode === "ecb") {
+    utf8Text = tryDecryptEcb(rawBuf, keyBuf);
+  } else if (rawBuf.length % 16 === 0) {
+    try {
+      utf8Text = tryDecryptEcb(rawBuf, keyBuf);
+    } catch (ecbErr) {
+      if (rawBuf.length >= 28) {
+        utf8Text = tryDecryptGcm(rawBuf, keyBuf);
+      } else {
+        throw ecbErr;
+      }
     }
-    const nonce = rawBuf.subarray(0, 12);
-    const tag = rawBuf.subarray(rawBuf.length - 16);
-    const cipher = rawBuf.subarray(12, rawBuf.length - 16);
-    const decipher = createDecipheriv("aes-128-gcm", keyBuf, nonce);
-    decipher.setAuthTag(tag);
-    utf8Text = Buffer.concat([decipher.update(cipher), decipher.final()]).toString(
-      "utf8",
-    );
   } else {
-    const decipher = createDecipheriv("aes-128-ecb", keyBuf, null);
-    decipher.setAutoPadding(true);
-    utf8Text = Buffer.concat([decipher.update(rawBuf), decipher.final()]).toString(
-      "utf8",
-    );
+    utf8Text = tryDecryptGcm(rawBuf, keyBuf);
   }
 
   const trimmed = utf8Text.trim();
@@ -901,10 +918,23 @@ async function handleOpenMqMessage(
 
   if (!payloadObj) return;
 
+  const msgProps =
+    rec.properties && typeof rec.properties === "object" && !Array.isArray(rec.properties)
+      ? (rec.properties as Record<string, unknown>)
+      : null;
+
   let decrypted: unknown = payloadObj;
   if (typeof payloadObj.data === "string") {
     const encryptType =
-      typeof payloadObj.encryptType === "string" ? payloadObj.encryptType : undefined;
+      typeof payloadObj.encryptType === "string"
+        ? payloadObj.encryptType
+        : typeof payloadObj.em === "string"
+          ? payloadObj.em
+          : msgProps && typeof msgProps.encryptType === "string"
+            ? msgProps.encryptType
+            : msgProps && typeof msgProps.em === "string"
+              ? msgProps.em
+              : undefined;
     try {
       decrypted = decryptTuyaOpenMqData(
         payloadObj.data,

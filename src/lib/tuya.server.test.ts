@@ -173,6 +173,27 @@ describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => 
     assert.equal(signal.picRef?.path, "/cam-2/detect/ring.jpeg");
   });
 
+  it("decrypts AES-128-GCM OpenMQ payload with or without encryptType hint", () => {
+    const payload = {
+      bizCode: "devicePropertyMessage",
+      bizData: {
+        devId: "bf193ece6df3685313kezd",
+        properties: [{ code: "doorbell_active", value: true }],
+      },
+    };
+    const key = Buffer.from(accessSecret.slice(8, 24), "utf8");
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-128-gcm", key, nonce);
+    const enc = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const b64 = Buffer.concat([nonce, enc, tag]).toString("base64");
+
+    const decExplicit = decryptTuyaOpenMqData(b64, accessSecret, "aes_gcm");
+    assert.deepEqual(decExplicit, payload);
+    const decAuto = decryptTuyaOpenMqData(b64, accessSecret);
+    assert.deepEqual(decAuto, payload);
+  });
+
   it("decrypts 64-byte header + AES-128-CBC JPEG snapshot buffer", () => {
     const keyStr = "11b4aee9820c8060";
     const iv = randomBytes(16);
