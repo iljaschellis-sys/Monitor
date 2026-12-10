@@ -982,7 +982,7 @@ function connectOpenMq(): void {
   if (runtimeState.socket) return;
 
   const endpoints = REGION_MAP[cfg.region];
-  const topicEnv = cfg.openMqEnv;
+  const topicEnv = cfg.openMqEnv === "test" ? "event-test" : "event";
   const wsPath =
     `/ws/v2/consumer/persistent/${encodeURIComponent(cfg.accessId)}/out/${topicEnv}/` +
     `${encodeURIComponent(cfg.accessId)}-sub?ackTimeoutMillis=3000&subscriptionType=Failover`;
