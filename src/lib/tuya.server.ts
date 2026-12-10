@@ -693,14 +693,41 @@ export async function pushDoorbellToBoard(options: {
   };
 
   try {
-    const posted = await fetch(smeeUrl, {
+    let payloadBody = JSON.stringify({ doorbell: event });
+    let posted = await fetch(smeeUrl, {
       method: "POST",
       redirect: "error",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ doorbell: event }),
+      body: payloadBody,
       signal: AbortSignal.timeout(5000),
     });
-    return { ok: posted.ok, event: posted.ok ? event : null };
+    if (posted.status === 413 && event.image) {
+      const fallbackEvent: DoorbellEvent = {
+        id: event.id,
+        at: event.at,
+        title: event.title,
+        source: event.source,
+        durationSec: event.durationSec,
+      };
+      payloadBody = JSON.stringify({ doorbell: fallbackEvent });
+      posted = await fetch(smeeUrl, {
+        method: "POST",
+        redirect: "error",
+        headers: { "content-type": "application/json" },
+        body: payloadBody,
+        signal: AbortSignal.timeout(5000),
+      });
+      return {
+        ok: posted.ok,
+        event: posted.ok ? fallbackEvent : null,
+        ...(posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }),
+      };
+    }
+    return {
+      ok: posted.ok,
+      event: posted.ok ? event : null,
+      ...(posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }),
+    };
   } catch {
     return { ok: false, event: null, error: "Monitor-Link nicht erreichbar." };
   }

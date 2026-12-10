@@ -3,7 +3,7 @@ import { createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { connect } from "node:tls";
 import { n as safeDoorbellImageUrl } from "./doorbell-DX9Y4bk9.mjs";
 import { assertSafePublicUrl, assertSafeSmeeUrl } from "./url-safety.server-vSdBG1fm.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/tuya.server-CUW7LTn1.js
+// node_modules/.nitro/vite/services/ssr/assets/tuya.server-B81wG1NM.js
 function env(name) {
 	const value = process.env[name];
 	if (typeof value !== "string") return void 0;
@@ -408,16 +408,40 @@ async function pushDoorbellToBoard(options) {
 		durationSec
 	};
 	try {
-		const posted = await fetch(smeeUrl, {
+		let payloadBody = JSON.stringify({ doorbell: event });
+		let posted = await fetch(smeeUrl, {
 			method: "POST",
 			redirect: "error",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ doorbell: event }),
+			body: payloadBody,
 			signal: AbortSignal.timeout(5e3)
 		});
+		if (posted.status === 413 && event.image) {
+			const fallbackEvent = {
+				id: event.id,
+				at: event.at,
+				title: event.title,
+				source: event.source,
+				durationSec: event.durationSec
+			};
+			payloadBody = JSON.stringify({ doorbell: fallbackEvent });
+			posted = await fetch(smeeUrl, {
+				method: "POST",
+				redirect: "error",
+				headers: { "content-type": "application/json" },
+				body: payloadBody,
+				signal: AbortSignal.timeout(5e3)
+			});
+			return {
+				ok: posted.ok,
+				event: posted.ok ? fallbackEvent : null,
+				...posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }
+			};
+		}
 		return {
 			ok: posted.ok,
-			event: posted.ok ? event : null
+			event: posted.ok ? event : null,
+			...posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }
 		};
 	} catch {
 		return {

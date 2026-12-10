@@ -1009,16 +1009,40 @@ async function pushDoorbellToBoard(options) {
 		durationSec
 	};
 	try {
-		const posted = await fetch(smeeUrl, {
+		let payloadBody = JSON.stringify({ doorbell: event });
+		let posted = await fetch(smeeUrl, {
 			method: "POST",
 			redirect: "error",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ doorbell: event }),
+			body: payloadBody,
 			signal: AbortSignal.timeout(5e3)
 		});
+		if (posted.status === 413 && event.image) {
+			const fallbackEvent = {
+				id: event.id,
+				at: event.at,
+				title: event.title,
+				source: event.source,
+				durationSec: event.durationSec
+			};
+			payloadBody = JSON.stringify({ doorbell: fallbackEvent });
+			posted = await fetch(smeeUrl, {
+				method: "POST",
+				redirect: "error",
+				headers: { "content-type": "application/json" },
+				body: payloadBody,
+				signal: AbortSignal.timeout(5e3)
+			});
+			return {
+				ok: posted.ok,
+				event: posted.ok ? fallbackEvent : null,
+				...posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }
+			};
+		}
 		return {
 			ok: posted.ok,
-			event: posted.ok ? event : null
+			event: posted.ok ? event : null,
+			...posted.ok ? {} : { error: `Monitor-Link Status ${posted.status}` }
 		};
 	} catch {
 		return {
