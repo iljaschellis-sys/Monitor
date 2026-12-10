@@ -660,6 +660,10 @@ var RING_DP_CODES = /* @__PURE__ */ new Set([
 	"doorbell_ring",
 	"doorbell_ring_exist",
 	"ipc_doorbell",
+	"ipc_doorbell_ring",
+	"doorbell_call",
+	"call_ring",
+	"visitor_bell",
 	"doorbell",
 	"initiative_message"
 ]);
@@ -667,8 +671,10 @@ var RING_BIZ_CODES = /* @__PURE__ */ new Set([
 	"doorbell_ring",
 	"doorbell",
 	"ipc_doorbell",
+	"ipc_doorbell_ring",
 	"doorbell_active",
-	"ac_doorbell"
+	"ac_doorbell",
+	"doorbell_call"
 ]);
 function normalizeTuyaRegion(raw) {
 	const lower = (raw ?? "eu").trim().toLowerCase();
@@ -699,25 +705,36 @@ function computeTuyaOpenMqPassword(accessId, accessSecret) {
 	const secretMd5 = createHash("md5").update(accessSecret, "utf8").digest("hex");
 	return createHash("md5").update(`${accessId}${secretMd5}`, "utf8").digest("hex").slice(8, 24);
 }
+function tryDecryptGcm(rawBuf, keyBuf) {
+	if (rawBuf.length < 28) throw new Error("Ungültige GCM-Nutzlast.");
+	const nonce = rawBuf.subarray(0, 12);
+	const tag = rawBuf.subarray(rawBuf.length - 16);
+	const cipher = rawBuf.subarray(12, rawBuf.length - 16);
+	const decipher = createDecipheriv("aes-128-gcm", keyBuf, nonce);
+	decipher.setAuthTag(tag);
+	return Buffer.concat([decipher.update(cipher), decipher.final()]).toString("utf8");
+}
+function tryDecryptEcb(rawBuf, keyBuf) {
+	const decipher = createDecipheriv("aes-128-ecb", keyBuf, null);
+	decipher.setAutoPadding(true);
+	return Buffer.concat([decipher.update(rawBuf), decipher.final()]).toString("utf8");
+}
 function decryptTuyaOpenMqData(base64Cipher, accessSecret, encryptType) {
 	if (accessSecret.length < 24) throw new Error("TUYA_ACCESS_SECRET ist zu kurz für die Entschlüsselung.");
 	const keyBuf = Buffer.from(accessSecret.slice(8, 24), "utf8");
 	const rawBuf = Buffer.from(base64Cipher.trim(), "base64");
 	if (!rawBuf.length) throw new Error("Leere verschlüsselte Nutzlast.");
+	const mode = (encryptType ?? "").trim().toLowerCase();
 	let utf8Text = "";
-	if (encryptType === "aes_gcm") {
-		if (rawBuf.length < 28) throw new Error("Ungültige GCM-Nutzlast.");
-		const nonce = rawBuf.subarray(0, 12);
-		const tag = rawBuf.subarray(rawBuf.length - 16);
-		const cipher = rawBuf.subarray(12, rawBuf.length - 16);
-		const decipher = createDecipheriv("aes-128-gcm", keyBuf, nonce);
-		decipher.setAuthTag(tag);
-		utf8Text = Buffer.concat([decipher.update(cipher), decipher.final()]).toString("utf8");
-	} else {
-		const decipher = createDecipheriv("aes-128-ecb", keyBuf, null);
-		decipher.setAutoPadding(true);
-		utf8Text = Buffer.concat([decipher.update(rawBuf), decipher.final()]).toString("utf8");
+	if (mode === "aes_gcm" || mode === "gcm") utf8Text = tryDecryptGcm(rawBuf, keyBuf);
+	else if (mode === "aes_ecb" || mode === "ecb") utf8Text = tryDecryptEcb(rawBuf, keyBuf);
+	else if (rawBuf.length % 16 === 0) try {
+		utf8Text = tryDecryptEcb(rawBuf, keyBuf);
+	} catch (ecbErr) {
+		if (rawBuf.length >= 28) utf8Text = tryDecryptGcm(rawBuf, keyBuf);
+		else throw ecbErr;
 	}
+	else utf8Text = tryDecryptGcm(rawBuf, keyBuf);
 	const trimmed = utf8Text.trim();
 	try {
 		return JSON.parse(trimmed);
@@ -752,11 +769,21 @@ function tryDecodePicMetadata(rawValue) {
 	const directKey = typeof rec.key === "string" ? rec.key.trim() : void 0;
 	if (Array.isArray(rec.files) && rec.files.length > 0) {
 		const first = rec.files[0];
-		if (Array.isArray(first) && typeof first[0] === "string") return {
-			bucket,
-			path: first[0].trim(),
-			key: typeof first[1] === "string" ? first[1].trim() : directKey
-		};
+		if (Array.isArray(first) && typeof first[0] === "string") {
+			const s0 = first[0].trim();
+			const s1 = typeof first[1] === "string" ? first[1].trim() : "";
+			const s2 = typeof first[2] === "string" ? first[2].trim() : "";
+			if (!bucket && s1.startsWith("/") && !s0.startsWith("/")) return {
+				bucket: s0,
+				path: s1,
+				key: s2 || directKey
+			};
+			return {
+				bucket,
+				path: s0,
+				key: s1 || directKey
+			};
+		}
 		if (first && typeof first === "object" && !Array.isArray(first)) {
 			const fileRec = first;
 			const path = typeof fileRec.path === "string" ? fileRec.path.trim() : typeof fileRec.file === "string" ? fileRec.file.trim() : void 0;
@@ -784,12 +811,16 @@ function tryDecodePicMetadata(rawValue) {
 function extractTuyaDoorbellSignal(decryptedPayload, allowedDeviceIds) {
 	if (!decryptedPayload || typeof decryptedPayload !== "object" || Array.isArray(decryptedPayload)) return null;
 	const envObj = decryptedPayload;
-	const deviceId = typeof envObj.devId === "string" ? envObj.devId.trim() : typeof envObj.deviceId === "string" ? envObj.deviceId.trim() : "";
-	if (!deviceId) return null;
-	if (allowedDeviceIds && allowedDeviceIds.size > 0 && !allowedDeviceIds.has(deviceId)) return null;
 	const bizCode = typeof envObj.bizCode === "string" ? envObj.bizCode.trim().toLowerCase() : "";
 	const bizData = envObj.bizData && typeof envObj.bizData === "object" && !Array.isArray(envObj.bizData) ? envObj.bizData : null;
-	const statuses = Array.isArray(envObj.status) ? envObj.status : [];
+	const deviceId = typeof envObj.devId === "string" ? envObj.devId.trim() : typeof envObj.deviceId === "string" ? envObj.deviceId.trim() : bizData && typeof bizData.devId === "string" ? bizData.devId.trim() : bizData && typeof bizData.deviceId === "string" ? bizData.deviceId.trim() : "";
+	if (!deviceId) return null;
+	if (allowedDeviceIds && allowedDeviceIds.size > 0 && !allowedDeviceIds.has(deviceId)) return null;
+	const statuses = [
+		...Array.isArray(envObj.status) ? envObj.status : [],
+		...bizData && Array.isArray(bizData.properties) ? bizData.properties : [],
+		...bizData && Array.isArray(bizData.status) ? bizData.status : []
+	];
 	for (const entry of statuses) {
 		if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
 		const item = entry;
@@ -797,6 +828,19 @@ function extractTuyaDoorbellSignal(decryptedPayload, allowedDeviceIds) {
 		if (!RING_DP_CODES.has(code)) continue;
 		const val = item.value;
 		if (val === false || val === 0 || val === "" || val === "0" || val == null) continue;
+		if (code === "initiative_message" && typeof val === "string") {
+			const trimmed = val.trim();
+			let decodedObj = null;
+			if (trimmed.startsWith("{")) decodedObj = tryParseJson(trimmed);
+			else {
+				const b64Text = Buffer.from(trimmed, "base64").toString("utf8").trim();
+				if (b64Text.startsWith("{")) decodedObj = tryParseJson(b64Text);
+			}
+			if (decodedObj && typeof decodedObj === "object" && !Array.isArray(decodedObj)) {
+				const cmd = decodedObj.cmd;
+				if (typeof cmd === "string" && cmd.trim() && !/(doorbell|ring|call|visitor)/i.test(cmd)) continue;
+			}
+		}
 		const picRef = tryDecodePicMetadata(val);
 		return {
 			deviceId,
@@ -814,10 +858,10 @@ function extractTuyaDoorbellSignal(decryptedPayload, allowedDeviceIds) {
 			picRef
 		};
 	}
-	if (bizCode === "alarm_message" && bizData) {
+	if ((bizCode === "alarm_message" || bizCode === "notify_message") && bizData) {
 		const msgCode = typeof bizData.msgCode === "string" ? bizData.msgCode.toLowerCase() : "";
 		const alarmType = typeof bizData.alarmType === "string" ? bizData.alarmType.toLowerCase() : "";
-		if (msgCode.includes("doorbell") || alarmType.includes("doorbell") || msgCode.includes("ring")) {
+		if (msgCode.includes("doorbell") || alarmType.includes("doorbell") || msgCode.includes("ring") || alarmType.includes("ring")) {
 			const picRef = tryDecodePicMetadata(bizData.files ? bizData : bizData.attachPics);
 			return {
 				deviceId,
@@ -924,21 +968,28 @@ async function fetchAndDecryptTuyaDoorbellImage(picRef, region) {
 	return "";
 }
 async function pushDoorbellToBoard(options) {
-	const { ensureBoardSmeeUrl, rowToBoard } = await import("./_chunks/board.server.mjs");
-	const { query } = await import("./_chunks/db.mjs");
-	let row;
-	if (options.boardId) row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [options.boardId])).rows[0];
-	else if (options.boardCode) row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [options.boardCode])).rows[0];
-	else row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards ORDER BY created_at ASC LIMIT 1")).rows[0];
-	if (!row) return {
+	let candidateSmeeUrl = (options.smeeUrl ?? "").trim();
+	let dbFailureMessage = "";
+	if (!candidateSmeeUrl) try {
+		const { ensureBoardSmeeUrl, rowToBoard } = await import("./_chunks/board.server.mjs");
+		const { query } = await import("./_chunks/db.mjs");
+		let row;
+		if (options.boardId) row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [options.boardId])).rows[0];
+		else if (options.boardCode) row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [options.boardCode])).rows[0];
+		else row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards ORDER BY created_at ASC LIMIT 1")).rows[0];
+		if (row) candidateSmeeUrl = rowToBoard(await ensureBoardSmeeUrl(row)).prefs?.smeeUrl ?? "";
+	} catch (err) {
+		dbFailureMessage = err instanceof Error ? err.message : String(err);
+	}
+	if (!candidateSmeeUrl) candidateSmeeUrl = env("TUYA_SMEE_URL") ?? env("SMEE_URL") ?? "";
+	if (!candidateSmeeUrl) return {
 		ok: false,
 		event: null,
-		error: "Board nicht gefunden."
+		error: dbFailureMessage ? `Datenbank auf dem Server nicht bereit (${dbFailureMessage}). Alternativ TUYA_SMEE_URL auf dem Server oder SMEE_URL auf Render setzen.` : "Board nicht gefunden."
 	};
-	const board = rowToBoard(await ensureBoardSmeeUrl(row));
 	let smeeUrl;
 	try {
-		smeeUrl = assertSafeSmeeUrl(board.prefs?.smeeUrl ?? "");
+		smeeUrl = assertSafeSmeeUrl(candidateSmeeUrl);
 	} catch {
 		return {
 			ok: false,
@@ -985,6 +1036,7 @@ function verifyWebhookSecret(providedSecret, expectedSecret) {
 }
 var WEBHOOK_RING_SCHEMA = object({
 	boardCode: string().trim().min(2).max(32).optional(),
+	smeeUrl: string().trim().max(300).optional(),
 	title: string().trim().min(1).max(140).optional(),
 	image: string().max(75e4).optional(),
 	durationSec: number().int().min(5).max(60).optional(),
@@ -1070,6 +1122,7 @@ async function handleTuyaRingRequest(req) {
 	});
 	const pushed = await pushDoorbellToBoard({
 		boardCode: data.boardCode ?? (cfg.boardCode || void 0),
+		smeeUrl: data.smeeUrl,
 		title: data.title ?? "Es klingelt an der Haustür",
 		image: data.image,
 		source: "webhook",
@@ -1170,9 +1223,10 @@ async function handleOpenMqMessage(rawText, cfg, socket) {
 	} else if (rec.payload && typeof rec.payload === "object" && !Array.isArray(rec.payload)) payloadObj = rec.payload;
 	else if (typeof rec.data === "string") payloadObj = rec;
 	if (!payloadObj) return;
+	const msgProps = rec.properties && typeof rec.properties === "object" && !Array.isArray(rec.properties) ? rec.properties : null;
 	let decrypted = payloadObj;
 	if (typeof payloadObj.data === "string") {
-		const encryptType = typeof payloadObj.encryptType === "string" ? payloadObj.encryptType : void 0;
+		const encryptType = typeof payloadObj.encryptType === "string" ? payloadObj.encryptType : typeof payloadObj.em === "string" ? payloadObj.em : msgProps && typeof msgProps.encryptType === "string" ? msgProps.encryptType : msgProps && typeof msgProps.em === "string" ? msgProps.em : void 0;
 		try {
 			decrypted = decryptTuyaOpenMqData(payloadObj.data, cfg.accessSecret, encryptType);
 		} catch {
@@ -1231,7 +1285,7 @@ function connectOpenMq() {
 	}
 	if (runtimeState.socket) return;
 	const endpoints = REGION_MAP[cfg.region];
-	const topicEnv = cfg.openMqEnv;
+	const topicEnv = cfg.openMqEnv === "test" ? "event-test" : "event";
 	const wsPath = `/ws/v2/consumer/persistent/${encodeURIComponent(cfg.accessId)}/out/${topicEnv}/${encodeURIComponent(cfg.accessId)}-sub?ackTimeoutMillis=3000&subscriptionType=Failover`;
 	const wsKey = randomBytes(16).toString("base64");
 	const expectedAccept = createHash("sha1").update(`${wsKey}${WS_GUID}`, "utf8").digest("base64");
@@ -1399,7 +1453,21 @@ function maybeStartOpenMq() {
 async function tuyaMiddleware(event, next) {
 	maybeStartOpenMq();
 	if (event.url.pathname !== "/api/tuya/ring") return next();
-	return handleTuyaRingRequest(event.req);
+	try {
+		return await handleTuyaRingRequest(event.req);
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "Interner Serverfehler.";
+		return new Response(JSON.stringify({
+			ok: false,
+			error: message
+		}), {
+			status: 500,
+			headers: {
+				"content-type": "application/json; charset=utf-8",
+				"cache-control": "no-store"
+			}
+		});
+	}
 }
 // #nitro/virtual/routing
 var findRouteRules = /* @__PURE__ */ (() => {

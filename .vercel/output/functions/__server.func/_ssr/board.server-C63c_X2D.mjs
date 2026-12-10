@@ -1,9 +1,9 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { query } from "./db-CzOb5aNe.mjs";
+import { query } from "./db-BErQChDJ.mjs";
 import { i as DEFAULT_TOOLS, r as DEFAULT_SOLIX_URL } from "./solix-DYzlyzkj.mjs";
 import { assertSafeSmeeUrl } from "./url-safety.server-vSdBG1fm.mjs";
 import { n as parseIcsEvents } from "./ics-CHbolvNm.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.server-By87fj5O.js
+// node_modules/.nitro/vite/services/ssr/assets/board.server-C63c_X2D.js
 var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function generateCode() {
 	let out = "";

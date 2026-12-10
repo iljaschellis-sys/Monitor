@@ -1,6 +1,6 @@
 import { r as __exportAll } from "../_runtime.mjs";
 import { a as mergeHeaders, c as toCrossJSONStream, d as createSerializationAdapter, f as parseSetCookie, i as defaultSerovalDeserializerPlugins, n as getNormalizedURL, o as makeSerovalPlugin, p as splitSetCookieString, r as createRawStreamRPCPlugin, s as toCrossJSONAsync, t as attachRouterServerSsrUtils } from "../_libs/@tanstack/router-core+[...].mjs";
-import { At as isPromise, Dt as resolveManifestCssLink, Et as resolveManifestAssetLink, It as isRedirect, Lt as parseRedirect, Mt as _getRenderedMatches, Nt as invariant, Rt as rootRouteId, Tt as getStylesheetHref, d as bindSsrResponseToRequest, f as defineHandlerCallback, g as stripSsrResponseBody, h as normalizeSsrResponse, i as RouterProvider, jt as waitForReason, kt as isDangerousProtocol, m as isSsrResponse, p as disposeSsrResponse, t as renderRouterToStream, wt as getScriptPreloadAttrs, zt as isNotFound } from "../_libs/@tanstack/react-router+[...].mjs";
+import { At as resolveManifestAssetLink, Bt as rootRouteId, Ft as isDangerousProtocol, Ht as parseRedirect, It as isPromise, Lt as waitForReason, Nt as invariant, Ot as getScriptPreloadAttrs, Rt as _getRenderedMatches, Ut as isNotFound, Vt as isRedirect, d as bindSsrResponseToRequest, f as defineHandlerCallback, g as stripSsrResponseBody, h as normalizeSsrResponse, i as RouterProvider, jt as resolveManifestCssLink, kt as getStylesheetHref, m as isSsrResponse, p as disposeSsrResponse, t as renderRouterToStream } from "../_libs/@tanstack/react-router+[...].mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { t as fromJSON } from "../_libs/seroval.mjs";
 import { n as createServerHistory } from "../_libs/tanstack__history.mjs";
@@ -486,7 +486,6 @@ function getSerializedResponseState() {
 		statusText: getHelperStatusText(state, status)
 	};
 }
-var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 /**
 * @description Returns the router manifest data that should be sent to the client.
 * This includes only the assets and preloads for the current route and any
@@ -497,7 +496,7 @@ var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 * the dev styles URL for route-scoped CSS collection.
 */
 async function getStartManifest(matchedRoutes) {
-	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-B4MzGwnK.mjs");
+	const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-BZKVgyo4.mjs");
 	const startManifest = tsrStartManifest();
 	let routes = startManifest.routes;
 	routes[rootRouteId];
@@ -519,39 +518,39 @@ async function getStartManifest(matchedRoutes) {
 var manifest = {
 	"0773e1bb300f3ad6aef65b94706f28daee4a314682d817902cd5911957da542f": {
 		functionName: "createBoardEvent_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"10554bdb369ce74a489424d1c090132e5c4326ef6a0fbbb7d1f128e80e0d113b": {
 		functionName: "fetchCities_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"266b6cbd524976867383f72e9f8b3ca899a8e66876b5691f93b1c5234a0e1630": {
 		functionName: "triggerDoorbellTest_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"4d8ac3d1b5c3704e93d678f7c9dbaa2b528ea33065a4eac797436c00eb71007c": {
 		functionName: "deleteBoardEvent_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"660eb12f4d8037985764795f093edc59a568c5a58a42c0f2f665d8c79c529f75": {
 		functionName: "fetchLiveStatus_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"7546d81aaba596bdb9c434cf946336a0a2c16a9891f2655450e7505cd8c01249": {
 		functionName: "getTuyaStatus_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"86a7a31c4c26a40f3ccb59ec42c12c12f099b80aca9c141e3c07e55a7b144c04": {
 		functionName: "getBoardSnapshot_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"b54ffbb5d811038612c5ed905a074e48a557b635687956aabf50daa07c3cc6c0": {
 		functionName: "saveBoardPatch_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	},
 	"cec312343d1b7a556ebc66eeef4e9a77ea7dd924ca1ce43e711c8f60267af3ae": {
 		functionName: "pushMonitorFeed_createServerFn_handler",
-		importer: () => import("./board.functions-BE21xhBz.mjs")
+		importer: () => import("./board.functions-CavpYEjc.mjs")
 	}
 };
 async function getServerFnById(id, access) {
@@ -791,6 +790,7 @@ function createMultiplexedStream(recordStream, options = {}) {
 		}
 	});
 }
+var getStartContextServerOnly = getStartContext;
 function isSafeKey(key) {
 	return key !== "__proto__" && key !== "constructor" && key !== "prototype";
 }
@@ -821,7 +821,6 @@ function safeObjectMerge(target, source) {
 function createNullProtoObject(source) {
 	return source ? safeObjectMerge(source, void 0) : Object.create(null);
 }
-var getStartContextServerOnly = getStartContext;
 var createServerFn = (options, __opts) => {
 	const resolvedOptions = __opts || options || {};
 	if (typeof resolvedOptions.method === "undefined") resolvedOptions.method = "GET";
@@ -871,7 +870,7 @@ var createServerFn = (options, __opts) => {
 			}, {
 				...extractedFn,
 				method: resolvedOptions.method,
-				__executeServer: async (opts) => {
+				__executeServer: (0, async (opts) => {
 					const startContext = getStartContextServerOnly();
 					const serverContextAfterGlobalMiddlewares = startContext.contextAfterGlobalMiddlewares;
 					const ctx = {
@@ -888,7 +887,7 @@ var createServerFn = (options, __opts) => {
 						result: result.result,
 						context: result.sendContext
 					};
-				}
+				})
 			});
 		}
 	};
@@ -1003,13 +1002,13 @@ function serverFnBaseToMiddleware(options) {
 				};
 				return next(await options.extractedFn?.(payload));
 			},
-			server: async ({ next: _next, ...ctx }) => {
+			server: (0, async ({ next: _next, ...ctx }) => {
 				const result = await options.serverFn?.(ctx);
 				return {
 					...ctx,
 					result
 				};
-			}
+			})
 		}
 	};
 }
@@ -2002,6 +2001,7 @@ function warmupFinalManifest(opts) {
 	if (opts.onError) warmupPromise.catch(opts.onError);
 	return warmupPromise;
 }
+var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 var ServerFunctionSerializationAdapter = createSerializationAdapter({
 	key: "$TSS/serverfn",
 	test: (v) => {

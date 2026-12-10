@@ -263,10 +263,21 @@ function tryDecodePicMetadata(rawValue: unknown): TuyaPicReference | undefined {
   if (Array.isArray(rec.files) && rec.files.length > 0) {
     const first = rec.files[0];
     if (Array.isArray(first) && typeof first[0] === "string") {
+      const s0 = first[0].trim();
+      const s1 = typeof first[1] === "string" ? first[1].trim() : "";
+      const s2 = typeof first[2] === "string" ? first[2].trim() : "";
+      // Tuya v5.0 initiative_message tuple: [bucket, path, key, expireTime]
+      if (!bucket && s1.startsWith("/") && !s0.startsWith("/")) {
+        return {
+          bucket: s0,
+          path: s1,
+          key: s2 || directKey,
+        };
+      }
       return {
         bucket,
-        path: first[0].trim(),
-        key: typeof first[1] === "string" ? first[1].trim() : directKey,
+        path: s0,
+        key: s1 || directKey,
       };
     }
     if (first && typeof first === "object" && !Array.isArray(first)) {
@@ -341,6 +352,28 @@ export function extractTuyaDoorbellSignal(
     const val = item.value;
     if (val === false || val === 0 || val === "" || val === "0" || val == null) {
       continue;
+    }
+    if (code === "initiative_message" && typeof val === "string") {
+      const trimmed = val.trim();
+      let decodedObj: unknown = null;
+      if (trimmed.startsWith("{")) {
+        decodedObj = tryParseJson(trimmed);
+      } else {
+        const b64Text = Buffer.from(trimmed, "base64").toString("utf8").trim();
+        if (b64Text.startsWith("{")) {
+          decodedObj = tryParseJson(b64Text);
+        }
+      }
+      if (decodedObj && typeof decodedObj === "object" && !Array.isArray(decodedObj)) {
+        const cmd = (decodedObj as Record<string, unknown>).cmd;
+        if (
+          typeof cmd === "string" &&
+          cmd.trim() &&
+          !/(doorbell|ring|call|visitor)/i.test(cmd)
+        ) {
+          continue;
+        }
+      }
     }
     const picRef = tryDecodePicMetadata(val);
     return {
@@ -574,44 +607,68 @@ export function createTuyaOpenApiSignature(params: {
 export async function pushDoorbellToBoard(options: {
   boardId?: string;
   boardCode?: string;
+  smeeUrl?: string;
   title?: string;
   image?: string;
   source?: DoorbellSource;
   durationSec?: number;
 }): Promise<{ ok: boolean; event: DoorbellEvent | null; error?: string }> {
-  const { ensureBoardSmeeUrl, rowToBoard } = await import("./board.server.ts");
-  const { query } = await import("./db.ts");
-  type BoardRow = import("./board.server.ts").BoardRow;
+  let candidateSmeeUrl = (options.smeeUrl ?? "").trim();
+  let dbFailureMessage = "";
 
-  let row: BoardRow | undefined;
-  if (options.boardId) {
-    const res = await query<BoardRow>(
-      "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1",
-      [options.boardId],
-    );
-    row = res.rows[0];
-  } else if (options.boardCode) {
-    const res = await query<BoardRow>(
-      "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1",
-      [options.boardCode],
-    );
-    row = res.rows[0];
-  } else {
-    const res = await query<BoardRow>(
-      "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards ORDER BY created_at ASC LIMIT 1",
-    );
-    row = res.rows[0];
+  if (!candidateSmeeUrl) {
+    try {
+      const { ensureBoardSmeeUrl, rowToBoard } = await import("./board.server.ts");
+      const { query } = await import("./db.ts");
+      type BoardRow = import("./board.server.ts").BoardRow;
+
+      let row: BoardRow | undefined;
+      if (options.boardId) {
+        const res = await query<BoardRow>(
+          "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1",
+          [options.boardId],
+        );
+        row = res.rows[0];
+      } else if (options.boardCode) {
+        const res = await query<BoardRow>(
+          "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1",
+          [options.boardCode],
+        );
+        row = res.rows[0];
+      } else {
+        const res = await query<BoardRow>(
+          "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards ORDER BY created_at ASC LIMIT 1",
+        );
+        row = res.rows[0];
+      }
+
+      if (row) {
+        const ensured = await ensureBoardSmeeUrl(row);
+        const board = rowToBoard(ensured);
+        candidateSmeeUrl = board.prefs?.smeeUrl ?? "";
+      }
+    } catch (err) {
+      dbFailureMessage = err instanceof Error ? err.message : String(err);
+    }
   }
 
-  if (!row) {
-    return { ok: false, event: null, error: "Board nicht gefunden." };
+  if (!candidateSmeeUrl) {
+    candidateSmeeUrl = env("TUYA_SMEE_URL") ?? env("SMEE_URL") ?? "";
   }
 
-  const ensured = await ensureBoardSmeeUrl(row);
-  const board = rowToBoard(ensured);
+  if (!candidateSmeeUrl) {
+    return {
+      ok: false,
+      event: null,
+      error: dbFailureMessage
+        ? `Datenbank auf dem Server nicht bereit (${dbFailureMessage}). Alternativ TUYA_SMEE_URL auf dem Server oder SMEE_URL auf Render setzen.`
+        : "Board nicht gefunden.",
+    };
+  }
+
   let smeeUrl: string;
   try {
-    smeeUrl = assertSafeSmeeUrl(board.prefs?.smeeUrl ?? "");
+    smeeUrl = assertSafeSmeeUrl(candidateSmeeUrl);
   } catch {
     return { ok: false, event: null, error: "Ungültiger Monitor-Link (Smee)." };
   }
@@ -664,6 +721,7 @@ export function verifyWebhookSecret(
 const WEBHOOK_RING_SCHEMA = z
   .object({
     boardCode: z.string().trim().min(2).max(32).optional(),
+    smeeUrl: z.string().trim().max(300).optional(),
     title: z.string().trim().min(1).max(140).optional(),
     image: z.string().max(750_000).optional(),
     durationSec: z.number().int().min(5).max(60).optional(),
@@ -768,6 +826,7 @@ export async function handleTuyaRingRequest(req: Request): Promise<Response> {
 
   const pushed = await pushDoorbellToBoard({
     boardCode: data.boardCode ?? (cfg.boardCode || undefined),
+    smeeUrl: data.smeeUrl,
     title: data.title ?? "Es klingelt an der Haustür",
     image: data.image,
     source: "webhook",

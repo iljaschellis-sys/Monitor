@@ -53,6 +53,7 @@ var migrationFiles = /* #__PURE__ */ Object.assign({
 });
 var globalSlot = globalThis;
 async function initPglite() {
+	if (process.env.VERCEL) throw new Error("DATABASE_URL fehlt in Vercel-Umgebung (PGlite im Serverless-Bundle nicht verfügbar).");
 	const client = new je();
 	await client.waitReady;
 	await client.exec("CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());");
@@ -68,10 +69,34 @@ async function initPglite() {
 		return { rows: (await client.query(sql, params)).rows };
 	} };
 }
+async function ensurePoolMigrations(pool) {
+	const client = await pool.connect();
+	try {
+		await client.query("CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+		const applied = (await client.query("SELECT name FROM _migrations")).rows.map((r) => r.name);
+		const pending = pendingMigrations(Object.keys(migrationFiles), applied);
+		for (const item of pending) {
+			const sql = migrationFiles[item.path];
+			if (!sql) continue;
+			try {
+				await client.query("BEGIN");
+				await client.query(sql);
+				await client.query("INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [item.name]);
+				await client.query("COMMIT");
+			} catch (err) {
+				await client.query("ROLLBACK").catch(() => {});
+				throw err;
+			}
+		}
+	} finally {
+		client.release();
+	}
+}
 async function initPool(connectionString) {
 	const pool = new esm_default.Pool({ connectionString });
 	try {
 		await pool.query("SELECT 1");
+		await ensurePoolMigrations(pool);
 		return { query: async (sql, params) => {
 			return { rows: (await pool.query(sql, params)).rows };
 		} };
@@ -87,7 +112,12 @@ async function ensureDbReady() {
 		const databaseUrl = process.env.DATABASE_URL?.trim();
 		globalSlot.__herdDb = databaseUrl ? await initPool(databaseUrl) : await initPglite();
 	})();
-	await globalSlot.__herdDbReady;
+	try {
+		await globalSlot.__herdDbReady;
+	} catch (err) {
+		globalSlot.__herdDbReady = void 0;
+		throw err;
+	}
 }
 async function query(sql, params) {
 	await ensureDbReady();

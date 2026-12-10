@@ -1,4 +1,4 @@
-import { a as __toCommonJS, n as __esmMin, o as __toESM, r as __exportAll, t as __commonJSMin } from "../_runtime.mjs";
+import { a as __requireESM, n as __esmMin, o as __toESM, r as __exportAll, t as __commonJSMin } from "../_runtime.mjs";
 import { createRequire as __createRequire } from "node:module";
 function __require() {
 	const require = __createRequire(import.meta.url);
@@ -4012,7 +4012,7 @@ var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var nodeUtils = (/* @__PURE__ */ __require())("util");
 	var Native;
 	try {
-		Native = (init___vite_optional_peer_dep_pg_native_pg(), __toCommonJS(__vite_optional_peer_dep_pg_native_pg_exports));
+		Native = (init___vite_optional_peer_dep_pg_native_pg(), __requireESM(__vite_optional_peer_dep_pg_native_pg_exports));
 	} catch (e) {
 		throw e;
 	}

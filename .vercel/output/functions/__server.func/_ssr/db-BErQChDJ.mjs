@@ -1,6 +1,6 @@
 import { t as je } from "../_libs/electric-sql__pglite.mjs";
 import { t as esm_default } from "../_libs/pg.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/db-CzOb5aNe.js
+// node_modules/.nitro/vite/services/ssr/assets/db-BErQChDJ.js
 var _0002_kitchen_default = "create table if not exists boards (\n  id text primary key,\n  code text not null unique,\n  name text not null,\n  city text not null,\n  lat double precision,\n  lon double precision,\n  tz text not null default 'Europe/Berlin',\n  ics_url text not null default '',\n  prefs_json text not null,\n  created_at text not null\n);\n\ncreate table if not exists shop_items (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  label text not null,\n  aisle text not null default '',\n  done boolean not null default false,\n  created_at text not null\n);\ncreate index if not exists shop_items_board_idx on shop_items (board_id);\n\ncreate table if not exists notes (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  body text not null,\n  tone text not null default 'note',\n  created_at text not null\n);\ncreate index if not exists notes_board_idx on notes (board_id);\n\ncreate table if not exists posts (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  subject text not null,\n  from_label text not null default '',\n  created_at text not null\n);\ncreate index if not exists posts_board_idx on posts (board_id);\n\ncreate table if not exists timers (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  label text not null,\n  ends_at text,\n  remaining_sec integer,\n  duration_sec integer not null,\n  created_at text not null\n);\ncreate index if not exists timers_board_idx on timers (board_id);\n\ncreate table if not exists events (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  title text not null,\n  starts_at text not null,\n  ends_at text,\n  place text not null default '',\n  created_at text not null\n);\ncreate index if not exists events_board_idx on events (board_id);\n\ncreate table if not exists meals (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  weekday integer not null,\n  title text not null,\n  unique (board_id, weekday)\n);\ncreate index if not exists meals_board_idx on meals (board_id);\n\ncreate table if not exists chores (\n  id text primary key,\n  board_id text not null references boards (id) on delete cascade,\n  label text not null,\n  done boolean not null default false,\n  created_at text not null\n);\ncreate index if not exists chores_board_idx on chores (board_id);\n";
 var _0003_owner_default = "alter table boards add column if not exists owner_id text not null default '';\n\ncreate index if not exists boards_owner_idx on boards (owner_id);\n\nupdate boards set name = 'Herd' where name = 'Küche';\n";
 /**
@@ -50,6 +50,7 @@ var migrationFiles = /* #__PURE__ */ Object.assign({
 });
 var globalSlot = globalThis;
 async function initPglite() {
+	if (process.env.VERCEL) throw new Error("DATABASE_URL fehlt in Vercel-Umgebung (PGlite im Serverless-Bundle nicht verfügbar).");
 	const client = new je();
 	await client.waitReady;
 	await client.exec("CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());");
@@ -65,10 +66,34 @@ async function initPglite() {
 		return { rows: (await client.query(sql, params)).rows };
 	} };
 }
+async function ensurePoolMigrations(pool) {
+	const client = await pool.connect();
+	try {
+		await client.query("CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+		const applied = (await client.query("SELECT name FROM _migrations")).rows.map((r) => r.name);
+		const pending = pendingMigrations(Object.keys(migrationFiles), applied);
+		for (const item of pending) {
+			const sql = migrationFiles[item.path];
+			if (!sql) continue;
+			try {
+				await client.query("BEGIN");
+				await client.query(sql);
+				await client.query("INSERT INTO _migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [item.name]);
+				await client.query("COMMIT");
+			} catch (err) {
+				await client.query("ROLLBACK").catch(() => {});
+				throw err;
+			}
+		}
+	} finally {
+		client.release();
+	}
+}
 async function initPool(connectionString) {
 	const pool = new esm_default.Pool({ connectionString });
 	try {
 		await pool.query("SELECT 1");
+		await ensurePoolMigrations(pool);
 		return { query: async (sql, params) => {
 			return { rows: (await pool.query(sql, params)).rows };
 		} };
@@ -84,7 +109,12 @@ async function ensureDbReady() {
 		const databaseUrl = process.env.DATABASE_URL?.trim();
 		globalSlot.__herdDb = databaseUrl ? await initPool(databaseUrl) : await initPglite();
 	})();
-	await globalSlot.__herdDbReady;
+	try {
+		await globalSlot.__herdDbReady;
+	} catch (err) {
+		globalSlot.__herdDbReady = void 0;
+		throw err;
+	}
 }
 async function query(sql, params) {
 	await ensureDbReady();

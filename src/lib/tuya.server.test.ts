@@ -173,6 +173,86 @@ describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => 
     assert.equal(signal.picRef?.path, "/cam-2/detect/ring.jpeg");
   });
 
+  it("extracts bucket, path, and key from Tuya v5.0 4-tuple initiative_message and skips motion events", () => {
+    const v5Doorbell = {
+      bizCode: "devicePropertyMessage",
+      bizData: {
+        devId: "bf193ece6df3685313kezd",
+        productId: "2jnvphsxg3ngsbtw",
+        properties: [
+          {
+            code: "initiative_message",
+            dpId: 212,
+            value: Buffer.from(
+              JSON.stringify({
+                v: "5.0",
+                cmd: "ipc_doorbell",
+                type: "image",
+                alarm: true,
+                files: [
+                  [
+                    "ty-eu-storage30",
+                    "/9af0cd-219204257-4f8960a1ecc8eae1/unify/1796917544.jpeg",
+                    "b522a76faecc4e23",
+                    "1799509546",
+                  ],
+                ],
+              }),
+              "utf8",
+            ).toString("base64"),
+          },
+        ],
+      },
+    };
+
+    const signal = extractTuyaDoorbellSignal(
+      v5Doorbell,
+      new Set(["bf193ece6df3685313kezd"]),
+    );
+    assert.ok(signal);
+    assert.equal(signal.deviceId, "bf193ece6df3685313kezd");
+    assert.equal(signal.hasPic, true);
+    assert.equal(signal.picRef?.bucket, "ty-eu-storage30");
+    assert.equal(
+      signal.picRef?.path,
+      "/9af0cd-219204257-4f8960a1ecc8eae1/unify/1796917544.jpeg",
+    );
+    assert.equal(signal.picRef?.key, "b522a76faecc4e23");
+
+    const v5Motion = {
+      bizCode: "devicePropertyMessage",
+      bizData: {
+        devId: "bf193ece6df3685313kezd",
+        properties: [
+          {
+            code: "initiative_message",
+            dpId: 212,
+            value: Buffer.from(
+              JSON.stringify({
+                v: "5.0",
+                cmd: "ipc_motion",
+                type: "image",
+                files: [
+                  [
+                    "ty-eu-storage30",
+                    "/9af0cd-219204257-4f8960a1ecc8eae1/unify/1796917544.jpeg",
+                    "b522a76faecc4e23",
+                    "1799509546",
+                  ],
+                ],
+              }),
+              "utf8",
+            ).toString("base64"),
+          },
+        ],
+      },
+    };
+    assert.equal(
+      extractTuyaDoorbellSignal(v5Motion, new Set(["bf193ece6df3685313kezd"])),
+      null,
+    );
+  });
+
   it("decrypts AES-128-GCM OpenMQ payload with or without encryptType hint", () => {
     const payload = {
       bizCode: "devicePropertyMessage",

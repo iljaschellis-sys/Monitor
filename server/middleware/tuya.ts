@@ -27,5 +27,16 @@ export default async function tuyaMiddleware(
   if (event.url.pathname !== "/api/tuya/ring") {
     return next();
   }
-  return handleTuyaRingRequest(event.req);
+  try {
+    return await handleTuyaRingRequest(event.req);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Interner Serverfehler.";
+    return new Response(JSON.stringify({ ok: false, error: message }), {
+      status: 500,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    });
+  }
 }

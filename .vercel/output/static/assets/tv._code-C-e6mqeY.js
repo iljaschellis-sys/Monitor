@@ -1,1 +1,0 @@
-import{C as e,S as t,g as n,t as r}from"./index-SYqBimlq.js";import{i,l as a}from"./use-herd-Cio_AofB.js";var o=e(t()),s=n();function c(){let{code:e}=r.useParams(),t=i(e,{listenFeed:!0}),[n]=(0,o.useState)(()=>new Date().toISOString());return(0,s.jsx)(a,{herd:t,anchor:n,locked:!0})}export{c as component};
