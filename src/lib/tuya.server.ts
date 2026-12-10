@@ -74,6 +74,10 @@ const RING_DP_CODES = new Set([
   "doorbell_ring",
   "doorbell_ring_exist",
   "ipc_doorbell",
+  "ipc_doorbell_ring",
+  "doorbell_call",
+  "call_ring",
+  "visitor_bell",
   "doorbell",
   "initiative_message",
 ]);
@@ -82,8 +86,10 @@ const RING_BIZ_CODES = new Set([
   "doorbell_ring",
   "doorbell",
   "ipc_doorbell",
+  "ipc_doorbell_ring",
   "doorbell_active",
   "ac_doorbell",
+  "doorbell_call",
 ]);
 
 export type TuyaConfig = {
@@ -283,17 +289,6 @@ export function extractTuyaDoorbellSignal(
     return null;
   }
   const envObj = decryptedPayload as Record<string, unknown>;
-  const deviceId =
-    typeof envObj.devId === "string"
-      ? envObj.devId.trim()
-      : typeof envObj.deviceId === "string"
-        ? envObj.deviceId.trim()
-        : "";
-  if (!deviceId) return null;
-  if (allowedDeviceIds && allowedDeviceIds.size > 0 && !allowedDeviceIds.has(deviceId)) {
-    return null;
-  }
-
   const bizCode =
     typeof envObj.bizCode === "string" ? envObj.bizCode.trim().toLowerCase() : "";
   const bizData =
@@ -301,7 +296,26 @@ export function extractTuyaDoorbellSignal(
       ? (envObj.bizData as Record<string, unknown>)
       : null;
 
-  const statuses = Array.isArray(envObj.status) ? envObj.status : [];
+  const deviceId =
+    typeof envObj.devId === "string"
+      ? envObj.devId.trim()
+      : typeof envObj.deviceId === "string"
+        ? envObj.deviceId.trim()
+        : bizData && typeof bizData.devId === "string"
+          ? bizData.devId.trim()
+          : bizData && typeof bizData.deviceId === "string"
+            ? bizData.deviceId.trim()
+            : "";
+  if (!deviceId) return null;
+  if (allowedDeviceIds && allowedDeviceIds.size > 0 && !allowedDeviceIds.has(deviceId)) {
+    return null;
+  }
+
+  const statuses: unknown[] = [
+    ...(Array.isArray(envObj.status) ? envObj.status : []),
+    ...(bizData && Array.isArray(bizData.properties) ? bizData.properties : []),
+    ...(bizData && Array.isArray(bizData.status) ? bizData.status : []),
+  ];
   for (const entry of statuses) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const item = entry as Record<string, unknown>;
@@ -330,7 +344,7 @@ export function extractTuyaDoorbellSignal(
     };
   }
 
-  if (bizCode === "alarm_message" && bizData) {
+  if ((bizCode === "alarm_message" || bizCode === "notify_message") && bizData) {
     const msgCode =
       typeof bizData.msgCode === "string" ? bizData.msgCode.toLowerCase() : "";
     const alarmType =
@@ -338,7 +352,8 @@ export function extractTuyaDoorbellSignal(
     if (
       msgCode.includes("doorbell") ||
       alarmType.includes("doorbell") ||
-      msgCode.includes("ring")
+      msgCode.includes("ring") ||
+      alarmType.includes("ring")
     ) {
       const picRef = tryDecodePicMetadata(bizData.files ? bizData : bizData.attachPics);
       return {

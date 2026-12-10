@@ -139,6 +139,40 @@ describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => 
     assert.equal(otherDev, null);
   });
 
+  it("extracts doorbell signal from TuyaOpenMQ v2 devicePropertyMessage (bizData.devId + bizData.properties)", () => {
+    const picMeta = {
+      v: "3.0",
+      bucket: "ty-eu-storage30-pic",
+      files: [["/cam-2/detect/ring.jpeg", "11b4aee9820c8060"]],
+    };
+    const v2Payload = {
+      bizCode: "devicePropertyMessage",
+      bizData: {
+        devId: "bf193ece6df3685313kezd",
+        productId: "2jnvphsxg3ngsbtw",
+        properties: [
+          { code: "wireless_electricity", dpId: 145, value: 80 },
+          {
+            code: "doorbell_pic",
+            dpId: 212,
+            value: Buffer.from(JSON.stringify(picMeta), "utf8").toString("base64"),
+          },
+        ],
+      },
+      ts: Date.now(),
+    };
+
+    const signal = extractTuyaDoorbellSignal(
+      v2Payload,
+      new Set(["bf193ece6df3685313kezd"]),
+    );
+    assert.ok(signal);
+    assert.equal(signal.deviceId, "bf193ece6df3685313kezd");
+    assert.equal(signal.hasPic, true);
+    assert.equal(signal.picRef?.bucket, "ty-eu-storage30-pic");
+    assert.equal(signal.picRef?.path, "/cam-2/detect/ring.jpeg");
+  });
+
   it("decrypts 64-byte header + AES-128-CBC JPEG snapshot buffer", () => {
     const keyStr = "11b4aee9820c8060";
     const iv = randomBytes(16);
