@@ -1313,7 +1313,11 @@ async function handleOpenMqMessage(
   }
 
   if (signal.isWakeup) {
-    const streamUrl = await resolveTuyaLiveStreamUrl(signal.deviceId, cfg);
+    let streamUrl = await resolveTuyaLiveStreamUrl(signal.deviceId, cfg);
+    if (!streamUrl) {
+      await new Promise((r) => setTimeout(r, 2500));
+      streamUrl = await resolveTuyaLiveStreamUrl(signal.deviceId, cfg);
+    }
     if (streamUrl) {
       await pushDoorbellToBoard({
         boardCode: cfg.boardCode || undefined,
