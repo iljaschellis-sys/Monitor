@@ -59,6 +59,22 @@ export function safeDoorbellImageUrl(raw: unknown): string {
   }
 }
 
+export function safeDoorbellStreamUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048 || /["'\\<>\s]/.test(trimmed)) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return "";
+    }
+    if (isPrivateOrBlockedHost(parsed.hostname)) return "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+}
+
 function normalizeSource(raw: unknown): DoorbellSource {
   if (raw === "test" || raw === "webhook" || raw === "tuya") return raw;
   return "tuya";
@@ -96,12 +112,16 @@ export function normalizeDoorbellEvent(
   const durationSec = Math.max(5, Math.min(60, rawDur));
 
   const image = safeDoorbellImageUrl(rec.image);
+  const streamUrl = safeDoorbellStreamUrl(rec.streamUrl);
+  const silent = rec.silent === true;
 
   return {
     id: rawId,
     at: new Date(parsedAt).toISOString(),
     title,
     ...(image ? { image } : {}),
+    ...(streamUrl ? { streamUrl } : {}),
+    ...(silent ? { silent: true } : {}),
     source: normalizeSource(rec.source),
     durationSec,
   };

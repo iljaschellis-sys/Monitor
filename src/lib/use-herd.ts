@@ -486,6 +486,7 @@ export function useHerd(
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [doorbell, setDoorbell] = useState<DoorbellEvent | null>(null);
+  const doorbellRef = useRef<DoorbellEvent | null>(null);
   const doorbellTimerRef = useRef<number | null>(null);
   const seenDoorbellIdsRef = useRef<Set<string>>(new Set());
   const localOnlyRef = useRef(false);
@@ -496,6 +497,7 @@ export function useHerd(
       window.clearTimeout(doorbellTimerRef.current);
       doorbellTimerRef.current = null;
     }
+    doorbellRef.current = null;
     setDoorbell(null);
   }, []);
 
@@ -508,14 +510,29 @@ export function useHerd(
       const oldest = seenDoorbellIdsRef.current.values().next().value;
       if (oldest) seenDoorbellIdsRef.current.delete(oldest);
     }
+    const prev = doorbellRef.current;
+    if (normalized.silent && !prev) {
+      return;
+    }
+    const nextEvent: DoorbellEvent =
+      normalized.silent && prev
+        ? {
+            ...prev,
+            ...normalized,
+            image: normalized.image ?? prev.image,
+            streamUrl: normalized.streamUrl ?? prev.streamUrl,
+          }
+        : normalized;
+    doorbellRef.current = nextEvent;
+    setDoorbell(nextEvent);
     if (doorbellTimerRef.current) {
       window.clearTimeout(doorbellTimerRef.current);
     }
-    setDoorbell(normalized);
     const ms =
-      (normalized.durationSec ?? DOORBELL_DEFAULT_DURATION_SEC) * 1000;
+      (nextEvent.durationSec ?? DOORBELL_DEFAULT_DURATION_SEC) * 1000;
     doorbellTimerRef.current = window.setTimeout(() => {
       doorbellTimerRef.current = null;
+      doorbellRef.current = null;
       setDoorbell(null);
     }, ms);
   }, []);

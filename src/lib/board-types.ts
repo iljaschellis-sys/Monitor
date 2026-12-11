@@ -192,6 +192,8 @@ export type DoorbellEvent = {
   at: string;
   title: string;
   image?: string;
+  streamUrl?: string;
+  silent?: boolean;
   source: DoorbellSource;
   durationSec?: number;
 };

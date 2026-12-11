@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { afterEach, describe, it } from "node:test";
-import { normalizeDoorbellEvent, safeDoorbellImageUrl } from "./doorbell.ts";
+import {
+  normalizeDoorbellEvent,
+  safeDoorbellImageUrl,
+  safeDoorbellStreamUrl,
+} from "./doorbell.ts";
 import {
   computeTuyaOpenMqPassword,
   decryptTuyaOpenMqData,
@@ -76,6 +80,36 @@ describe("doorbell normalization and image safety", () => {
     assert.equal(fresh.title, "Es klingelt");
     assert.equal(fresh.source, "test");
   });
+
+  it("validates https doorbell stream URLs and preserves streamUrl + silent flags", () => {
+    assert.equal(
+      safeDoorbellStreamUrl("https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=abc"),
+      "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=abc",
+    );
+    assert.equal(safeDoorbellStreamUrl("http://aws-tractor1.tuyaeu.com/live.m3u8"), "");
+    assert.equal(safeDoorbellStreamUrl("https://192.168.1.10/live.m3u8"), "");
+    assert.equal(safeDoorbellStreamUrl("https://user:pass@example.com/live.m3u8"), "");
+
+    const now = Date.now();
+    const withStream = normalizeDoorbellEvent(
+      {
+        id: "ring-stream-1",
+        at: new Date(now).toISOString(),
+        title: "Haustür",
+        streamUrl: "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=abc",
+        silent: true,
+        source: "tuya",
+        durationSec: 45,
+      },
+      now,
+    );
+    assert.ok(withStream);
+    assert.equal(
+      withStream.streamUrl,
+      "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=abc",
+    );
+    assert.equal(withStream.silent, true);
+  });
 });
 
 describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => {
@@ -119,15 +153,28 @@ describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => 
     assert.equal(signal.picRef?.key, "11b4aee9820c8060");
   });
 
-  it("ignores unrelated battery telemetry and other device IDs", () => {
-    const nonRing = extractTuyaDoorbellSignal(
-      {
+  it("ignores unrelated battery telemetry by default but triggers immediately when includeWakeup is enabled", () => {
+    const wakeupPayload = {
+      bizCode: "devicePropertyMessage",
+      bizData: {
         devId: "bf_bauhn_doorbell_01",
-        status: [{ code: "wireless_electricity", value: 88 }],
+        properties: [{ code: "wireless_powermode", dpId: 146, value: "0" }],
       },
-      new Set(["bf_bauhn_doorbell_01"]),
+    };
+    assert.equal(
+      extractTuyaDoorbellSignal(wakeupPayload, new Set(["bf_bauhn_doorbell_01"])),
+      null,
     );
-    assert.equal(nonRing, null);
+
+    const wakeSignal = extractTuyaDoorbellSignal(
+      wakeupPayload,
+      new Set(["bf_bauhn_doorbell_01"]),
+      { includeWakeup: true },
+    );
+    assert.ok(wakeSignal);
+    assert.equal(wakeSignal.deviceId, "bf_bauhn_doorbell_01");
+    assert.equal(wakeSignal.isWakeup, true);
+    assert.equal(wakeSignal.hasPic, false);
 
     const otherDev = extractTuyaDoorbellSignal(
       {

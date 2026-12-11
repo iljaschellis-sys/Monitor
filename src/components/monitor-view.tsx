@@ -1,4 +1,15 @@
-import { BellRing, CalendarDays, Camera, Clock3, CloudSun, SunMedium, X } from "lucide-react";
+import {
+  BellRing,
+  CalendarDays,
+  Camera,
+  Clock3,
+  CloudSun,
+  SunMedium,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import Hls from "hls.js";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +25,11 @@ import {
 } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { computeDisplayFit, type DisplayFit, type DisplayFormat } from "@/lib/display-fit";
-import { DOORBELL_DEFAULT_DURATION_SEC, safeDoorbellImageUrl } from "@/lib/doorbell";
+import {
+  DOORBELL_DEFAULT_DURATION_SEC,
+  safeDoorbellImageUrl,
+  safeDoorbellStreamUrl,
+} from "@/lib/doorbell";
 import {
   addDaysYmd,
   eventSortKey,
@@ -986,6 +1001,148 @@ function playDoorbellChime(): void {
   }
 }
 
+function DoorbellLiveVideo({
+  streamUrl,
+  poster,
+}: {
+  streamUrl: string;
+  poster?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [muted, setMuted] = useState(true);
+  const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let hls: Hls | null = null;
+    let disposed = false;
+    let retries = 0;
+
+    setStatus("loading");
+
+    const startNative = () => {
+      if (disposed) return;
+      video.src = streamUrl;
+      void video.play().catch(() => {});
+    };
+
+    if (Hls.isSupported()) {
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        manifestLoadingTimeOut: 10000,
+      });
+      hls.loadSource(streamUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (!disposed) {
+          void video.play().catch(() => {});
+        }
+      });
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (disposed || !data.fatal) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && retries < 2) {
+          retries += 1;
+          hls?.startLoad();
+          return;
+        }
+        hls?.destroy();
+        hls = null;
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          startNative();
+          return;
+        }
+        setStatus("error");
+      });
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      startNative();
+    } else {
+      setStatus("error");
+    }
+
+    return () => {
+      disposed = true;
+      if (hls) {
+        hls.destroy();
+      } else {
+        video.removeAttribute("src");
+        video.load();
+      }
+    };
+  }, [streamUrl]);
+
+  if (status === "error") {
+    if (poster) {
+      return (
+        <img
+          src={poster}
+          alt="Türklingel-Schnappschuss"
+          className="ed-doorbell-img"
+          referrerPolicy="no-referrer"
+        />
+      );
+    }
+    return (
+      <div className="ed-doorbell-standby">
+        <Camera className="h-[2.4em] w-[2.4em] opacity-80" aria-hidden="true" />
+        <strong>Live-Stream nicht verfügbar</strong>
+        <p>
+          Der Videostream konnte im Browser nicht gestartet werden. Falls ein Schnappschuss nachkommt, wird er hier angezeigt.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        className="ed-doorbell-img"
+        autoPlay
+        muted={muted}
+        playsInline
+        poster={poster || undefined}
+        onPlaying={() => setStatus("playing")}
+        onError={() => setStatus("error")}
+      />
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[0.72em] tracking-wider text-white">
+          <span
+            className={cn(
+              "inline-block h-2 w-2 rounded-full",
+              status === "playing" ? "bg-red-500 animate-pulse" : "bg-amber-400 animate-pulse",
+            )}
+          />
+          {status === "playing" ? "LIVE" : "STREAM STARTET…"}
+        </span>
+        <button
+          type="button"
+          data-keep-open="true"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[0.72em] text-white hover:bg-black/90"
+          onClick={(event) => {
+            event.stopPropagation();
+            setMuted((prev) => !prev);
+          }}
+        >
+          {muted ? (
+            <>
+              <VolumeX className="h-[1em] w-[1em]" aria-hidden="true" />
+              Ton aus
+            </>
+          ) : (
+            <>
+              <Volume2 className="h-[1em] w-[1em]" aria-hidden="true" />
+              Ton an
+            </>
+          )}
+        </button>
+      </div>
+    </>
+  );
+}
+
 function DoorbellOverlay({
   doorbell,
   tz,
@@ -999,10 +1156,13 @@ function DoorbellOverlay({
   const [remaining, setRemaining] = useState(totalSec);
   const dismissRef = useRef<HTMLButtonElement | null>(null);
   const safeImg = safeDoorbellImageUrl(doorbell.image);
+  const safeStream = safeDoorbellStreamUrl(doorbell.streamUrl);
 
   useEffect(() => {
     setRemaining(totalSec);
-    playDoorbellChime();
+    if (!doorbell.silent) {
+      playDoorbellChime();
+    }
     dismissRef.current?.focus();
     const startMs = Date.now();
     const id = window.setInterval(() => {
@@ -1010,10 +1170,17 @@ function DoorbellOverlay({
       setRemaining(Math.max(0, totalSec - elapsed));
     }, 250);
     return () => window.clearInterval(id);
-  }, [doorbell.id, totalSec]);
+  }, [doorbell.id, doorbell.silent, totalSec]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.dataset?.keepOpen === "true" &&
+        (event.key === "Enter" || event.key === " ")
+      ) {
+        return;
+      }
       if (
         event.key === "Escape" ||
         event.key === "Enter" ||
@@ -1073,7 +1240,9 @@ function DoorbellOverlay({
         </div>
 
         <div className="ed-doorbell-media">
-          {safeImg ? (
+          {safeStream ? (
+            <DoorbellLiveVideo streamUrl={safeStream} poster={safeImg || undefined} />
+          ) : safeImg ? (
             <img
               src={safeImg}
               alt="Türklingel-Schnappschuss"
@@ -1091,7 +1260,7 @@ function DoorbellOverlay({
               <p>
                 {doorbell.source === "test"
                   ? "Bei echtem Klingeln der Bauhn-Kamera erscheint hier automatisch das entschlüsselte Tuya-Bild."
-                  : "Die akkubetriebene Türklingel hat ausgelöst (kein Vorschaubild in diesem Ereignis)."}
+                  : "Kamera ist aufgewacht – Videostream oder Schnappschuss wird geladen…"}
               </p>
             </div>
           )}

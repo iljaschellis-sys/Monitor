@@ -10,7 +10,11 @@ import {
 import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import { z } from "zod";
 import type { DoorbellEvent, DoorbellSource, TuyaBridgeStatus } from "./board-types.ts";
-import { DOORBELL_DEFAULT_DURATION_SEC, safeDoorbellImageUrl } from "./doorbell.ts";
+import {
+  DOORBELL_DEFAULT_DURATION_SEC,
+  safeDoorbellImageUrl,
+  safeDoorbellStreamUrl,
+} from "./doorbell.ts";
 import { env } from "./env.server.ts";
 import { assertSafePublicUrl, assertSafeSmeeUrl } from "./url-safety.server.ts";
 
@@ -90,6 +94,12 @@ const RING_BIZ_CODES = new Set([
   "doorbell_active",
   "ac_doorbell",
   "doorbell_call",
+]);
+
+const WAKEUP_DP_CODES = new Set([
+  "wireless_powermode",
+  "wireless_electricity",
+  "sd_status",
 ]);
 
 export type TuyaConfig = {
@@ -224,6 +234,7 @@ export type ExtractedDoorbellSignal = {
   deviceId: string;
   title: string;
   hasPic: boolean;
+  isWakeup?: boolean;
   picRef?: TuyaPicReference;
 };
 
@@ -308,6 +319,7 @@ function tryDecodePicMetadata(rawValue: unknown): TuyaPicReference | undefined {
 export function extractTuyaDoorbellSignal(
   decryptedPayload: unknown,
   allowedDeviceIds?: Set<string>,
+  options?: { includeWakeup?: boolean },
 ): ExtractedDoorbellSignal | null {
   if (
     !decryptedPayload ||
@@ -344,10 +356,14 @@ export function extractTuyaDoorbellSignal(
     ...(bizData && Array.isArray(bizData.properties) ? bizData.properties : []),
     ...(bizData && Array.isArray(bizData.status) ? bizData.status : []),
   ];
+  let sawWakeup = false;
   for (const entry of statuses) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const item = entry as Record<string, unknown>;
     const code = typeof item.code === "string" ? item.code.trim().toLowerCase() : "";
+    if (WAKEUP_DP_CODES.has(code)) {
+      sawWakeup = true;
+    }
     if (!RING_DP_CODES.has(code)) continue;
     const val = item.value;
     if (val === false || val === 0 || val === "" || val === "0" || val == null) {
@@ -413,6 +429,15 @@ export function extractTuyaDoorbellSignal(
         picRef,
       };
     }
+  }
+
+  if (options?.includeWakeup && sawWakeup) {
+    return {
+      deviceId,
+      title: "Bewegung / Klingel an der Haustür",
+      hasPic: false,
+      isWakeup: true,
+    };
   }
 
   return null;
@@ -637,6 +662,114 @@ async function resolveTuyaOpenApiSignedPicUrl(
   }
 }
 
+const cachedDeviceUids = new Map<string, string>();
+
+async function resolveTuyaDeviceUid(
+  deviceId: string,
+  cfg: Pick<TuyaConfig, "accessId" | "accessSecret" | "region">,
+): Promise<string | null> {
+  const fromEnv = env("TUYA_UID")?.trim();
+  if (fromEnv) return fromEnv;
+  const cached = cachedDeviceUids.get(deviceId);
+  if (cached) return cached;
+  try {
+    const token = await getTuyaOpenApiToken(cfg);
+    if (!token) return null;
+    const base = REGION_MAP[cfg.region].apiBase;
+    const pathWithQuery = `/v1.0/devices/${encodeURIComponent(deviceId)}`;
+    const sig = createTuyaOpenApiSignature({
+      accessId: cfg.accessId,
+      accessSecret: cfg.accessSecret,
+      method: "GET",
+      pathWithQuery,
+      accessToken: token,
+    });
+    const res = await fetch(`${base}${pathWithQuery}`, {
+      method: "GET",
+      headers: {
+        client_id: cfg.accessId,
+        access_token: token,
+        sign: sig.sign,
+        t: sig.t,
+        nonce: sig.nonce,
+        sign_method: "HMAC-SHA256",
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      success?: boolean;
+      result?: { uid?: string };
+    };
+    const uid = typeof json?.result?.uid === "string" ? json.result.uid.trim() : "";
+    if (json?.success && uid) {
+      cachedDeviceUids.set(deviceId, uid);
+      return uid;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function resolveTuyaLiveStreamUrl(
+  deviceId: string,
+  cfg: Pick<TuyaConfig, "accessId" | "accessSecret" | "region">,
+): Promise<string | null> {
+  if (!deviceId || !cfg.accessId || !cfg.accessSecret) return null;
+  try {
+    const token = await getTuyaOpenApiToken(cfg);
+    if (!token) return null;
+    const uid = await resolveTuyaDeviceUid(deviceId, cfg);
+    const base = REGION_MAP[cfg.region].apiBase;
+    const body = JSON.stringify({ type: "hls" });
+    const paths = [
+      ...(uid
+        ? [
+            `/v1.0/users/${encodeURIComponent(uid)}/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
+          ]
+        : []),
+      `/v1.0/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
+    ];
+    for (const pathWithQuery of paths) {
+      const sig = createTuyaOpenApiSignature({
+        accessId: cfg.accessId,
+        accessSecret: cfg.accessSecret,
+        method: "POST",
+        pathWithQuery,
+        body,
+        accessToken: token,
+      });
+      const res = await fetch(`${base}${pathWithQuery}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          client_id: cfg.accessId,
+          access_token: token,
+          sign: sig.sign,
+          t: sig.t,
+          nonce: sig.nonce,
+          sign_method: "HMAC-SHA256",
+        },
+        body,
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        success?: boolean;
+        result?: { url?: string };
+      };
+      const streamUrl =
+        typeof json?.result?.url === "string" ? json.result.url.trim() : "";
+      const safe = safeDoorbellStreamUrl(streamUrl);
+      if (json?.success && safe) return safe;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export async function fetchAndDecryptTuyaDoorbellImage(
   picRef: TuyaPicReference,
   region: TuyaRegion,
@@ -713,6 +846,8 @@ export async function pushDoorbellToBoard(options: {
   smeeUrl?: string;
   title?: string;
   image?: string;
+  streamUrl?: string;
+  silent?: boolean;
   source?: DoorbellSource;
   durationSec?: number;
 }): Promise<{ ok: boolean; event: DoorbellEvent | null; error?: string }> {
@@ -777,6 +912,7 @@ export async function pushDoorbellToBoard(options: {
   }
 
   const safeImage = safeDoorbellImageUrl(options.image);
+  const safeStream = safeDoorbellStreamUrl(options.streamUrl);
   const cleanTitle = (options.title ?? "Es klingelt an der Haustür")
     .trim()
     .replace(/\s+/g, " ")
@@ -791,6 +927,8 @@ export async function pushDoorbellToBoard(options: {
     at: new Date().toISOString(),
     title: cleanTitle || "Es klingelt an der Haustür",
     ...(safeImage ? { image: safeImage } : {}),
+    ...(safeStream ? { streamUrl: safeStream } : {}),
+    ...(options.silent ? { silent: true } : {}),
     source: options.source ?? "tuya",
     durationSec,
   };
@@ -809,6 +947,8 @@ export async function pushDoorbellToBoard(options: {
         id: event.id,
         at: event.at,
         title: event.title,
+        ...(event.streamUrl ? { streamUrl: event.streamUrl } : {}),
+        ...(event.silent ? { silent: true } : {}),
         source: event.source,
         durationSec: event.durationSec,
       };
@@ -854,6 +994,8 @@ const WEBHOOK_RING_SCHEMA = z
     smeeUrl: z.string().trim().max(300).optional(),
     title: z.string().trim().min(1).max(140).optional(),
     image: z.string().max(750_000).optional(),
+    streamUrl: z.string().trim().max(2048).optional(),
+    silent: z.boolean().optional(),
     durationSec: z.number().int().min(5).max(60).optional(),
     deviceId: z.string().trim().max(80).optional(),
   })
@@ -959,6 +1101,8 @@ export async function handleTuyaRingRequest(req: Request): Promise<Response> {
     smeeUrl: data.smeeUrl,
     title: data.title ?? "Es klingelt an der Haustür",
     image: data.image,
+    streamUrl: data.streamUrl,
+    silent: data.silent,
     source: "webhook",
     durationSec: data.durationSec,
   });
@@ -1058,11 +1202,15 @@ function sendWsPing(socket: TLSSocket): void {
   socket.write(buildMaskedWsFrame(0x9, Buffer.from("herd", "utf8")));
 }
 
-function shouldEmitDeviceSignal(deviceId: string, hasPic: boolean): boolean {
-  const key = `${deviceId}:${hasPic ? "pic" : "ring"}`;
+function shouldEmitDeviceSignal(
+  deviceId: string,
+  kind: "wake" | "ring" | "pic",
+  cooldownMs = 15_000,
+): boolean {
+  const key = `${deviceId}:${kind}`;
   const now = Date.now();
   const prev = runtimeState.recentSignals.get(key) ?? 0;
-  if (now - prev < 15_000) {
+  if (now - prev < cooldownMs) {
     return false;
   }
   runtimeState.recentSignals.set(key, now);
@@ -1135,22 +1283,47 @@ async function handleOpenMqMessage(
     }
   }
 
-  const signal = extractTuyaDoorbellSignal(decrypted, cfg.deviceIds);
-  if (!signal) return;
-  if (!shouldEmitDeviceSignal(signal.deviceId, signal.hasPic)) return;
-
-  const pushed = await pushDoorbellToBoard({
-    boardCode: cfg.boardCode || undefined,
-    title: signal.title,
-    source: "tuya",
-    durationSec: DOORBELL_DEFAULT_DURATION_SEC,
+  const includeWakeup = env("TUYA_TRIGGER_ON_WAKEUP")?.toLowerCase() !== "false";
+  const signal = extractTuyaDoorbellSignal(decrypted, cfg.deviceIds, {
+    includeWakeup,
   });
+  if (!signal) return;
+  const kind = signal.isWakeup ? "wake" : signal.hasPic ? "pic" : "ring";
+  if (!shouldEmitDeviceSignal(signal.deviceId, kind, signal.isWakeup ? 30_000 : 15_000)) {
+    return;
+  }
 
-  if (pushed.ok && pushed.event) {
-    runtimeState.lastEventAt = pushed.event.at;
-    runtimeState.lastError = null;
-  } else if (pushed.error) {
-    runtimeState.lastError = pushed.error;
+  const durationSec = signal.isWakeup ? 45 : DOORBELL_DEFAULT_DURATION_SEC;
+  const recentWakeTs = runtimeState.recentSignals.get(`${signal.deviceId}:wake`) ?? 0;
+  const hadRecentWake = Date.now() - recentWakeTs < 60_000;
+
+  if (!signal.isWakeup || !hadRecentWake || kind === "wake") {
+    const pushed = await pushDoorbellToBoard({
+      boardCode: cfg.boardCode || undefined,
+      title: signal.title,
+      source: "tuya",
+      durationSec,
+    });
+    if (pushed.ok && pushed.event) {
+      runtimeState.lastEventAt = pushed.event.at;
+      runtimeState.lastError = null;
+    } else if (pushed.error) {
+      runtimeState.lastError = pushed.error;
+    }
+  }
+
+  if (signal.isWakeup) {
+    const streamUrl = await resolveTuyaLiveStreamUrl(signal.deviceId, cfg);
+    if (streamUrl) {
+      await pushDoorbellToBoard({
+        boardCode: cfg.boardCode || undefined,
+        title: signal.title,
+        streamUrl,
+        silent: true,
+        source: "tuya",
+        durationSec: 45,
+      });
+    }
   }
 
   if (signal.picRef) {
@@ -1164,6 +1337,7 @@ async function handleOpenMqMessage(
         boardCode: cfg.boardCode || undefined,
         title: signal.title,
         image,
+        silent: hadRecentWake,
         source: "tuya",
         durationSec: DOORBELL_DEFAULT_DURATION_SEC,
       });
