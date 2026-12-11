@@ -184,25 +184,3 @@ export type BoardSnap = {
   board: Board;
   events: BoardEvent[];
 };
-
-export type DoorbellSource = "tuya" | "test" | "webhook";
-
-export type DoorbellEvent = {
-  id: string;
-  at: string;
-  title: string;
-  image?: string;
-  streamUrl?: string;
-  silent?: boolean;
-  source: DoorbellSource;
-  durationSec?: number;
-};
-
-export type TuyaBridgeStatus = {
-  configured: boolean;
-  webhookConfigured: boolean;
-  region: string;
-  openMqState: "disabled" | "connecting" | "connected" | "backoff";
-  lastEventAt: string | null;
-  lastError: string | null;
-};
