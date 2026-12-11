@@ -173,5 +173,44 @@ describe("Fire TV APK doorbell popup", () => {
       source: "tuya",
     });
     assert.equal(overlay.hidden, true);
+
+    // Ensure streamUrl validation + silent enrichment update work cleanly
+    assert.equal(
+      sandbox.safeDoorbellStream("https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=1"),
+      "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=1",
+    );
+    assert.equal(sandbox.safeDoorbellStream("http://192.168.1.10/live.m3u8"), "");
+
+    // Silent update while dismissed should stay hidden
+    sandbox.applyDoorbell({
+      id: "ring-vm-silent-ignored",
+      at: new Date().toISOString(),
+      streamUrl: "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=1",
+      silent: true,
+      source: "tuya",
+    });
+    assert.equal(overlay.hidden, true);
+
+    // Wake-up alert followed by silent stream enrichment
+    sandbox.applyDoorbell({
+      id: "ring-vm-wake",
+      at: new Date().toISOString(),
+      title: "Bewegung / Klingel an der Haustür",
+      source: "tuya",
+      durationSec: 45,
+    });
+    assert.equal(overlay.hidden, false);
+    assert.match(elements.get("doorbellMedia").innerHTML, /Kamera ist aufgewacht/);
+
+    sandbox.applyDoorbell({
+      id: "ring-vm-stream",
+      at: new Date().toISOString(),
+      title: "Bewegung / Klingel an der Haustür",
+      streamUrl: "https://aws-tractor1.tuyaeu.com:8033/hls/live.m3u8?sign=1",
+      silent: true,
+      source: "tuya",
+      durationSec: 45,
+    });
+    assert.match(elements.get("doorbellMedia").innerHTML, /<video id="doorbellVideo"/);
   });
 });

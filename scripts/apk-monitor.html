@@ -1608,6 +1608,109 @@ function apply(rawInput, fromRemote) {
 const seenDoorbellIds = {};
 let doorbellAutoTimer = 0;
 let doorbellTickTimer = 0;
+let activeDoorbell = null;
+let activeDoorbellHls = null;
+
+function stopDoorbellVideo() {
+  if (activeDoorbellHls) {
+    try { activeDoorbellHls.destroy(); } catch (e) {}
+    activeDoorbellHls = null;
+  }
+  const vid = document.getElementById("doorbellVideo");
+  if (vid && typeof vid.pause === "function") {
+    try {
+      vid.pause();
+      vid.removeAttribute("src");
+      vid.load();
+    } catch (e) {}
+  }
+}
+
+function loadHlsScript(cb) {
+  if (typeof window.Hls !== "undefined") {
+    cb(window.Hls);
+    return;
+  }
+  if (typeof document.createElement !== "function" || !document.head) {
+    cb(null);
+    return;
+  }
+  const existing = document.getElementById("herd-hls-lib");
+  if (existing) {
+    existing.addEventListener("load", function () { cb(window.Hls || null); });
+    existing.addEventListener("error", function () { cb(null); });
+    return;
+  }
+  const sc = document.createElement("script");
+  sc.id = "herd-hls-lib";
+  sc.src = "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.light.min.js";
+  sc.async = true;
+  sc.onload = function () { cb(window.Hls || null); };
+  sc.onerror = function () { cb(null); };
+  document.head.appendChild(sc);
+}
+
+function attachDoorbellVideo(streamUrl, posterUrl) {
+  const video = document.getElementById("doorbellVideo");
+  const badge = document.getElementById("doorbellLiveBadge");
+  const mediaEl = document.getElementById("doorbellMedia");
+  if (!video || typeof video.canPlayType !== "function") return;
+
+  const fallbackToPoster = function () {
+    stopDoorbellVideo();
+    if (!mediaEl) return;
+    if (posterUrl) {
+      mediaEl.innerHTML = '<img class="ed-doorbell-img" alt="Türklingel-Schnappschuss" src="' + esc(posterUrl) + '">';
+    } else {
+      mediaEl.innerHTML = '<div class="ed-doorbell-standby"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><strong>Live-Stream nicht verfügbar</strong><p>Der Videostream konnte auf diesem Gerät nicht gestartet werden.</p></div>';
+    }
+  };
+
+  video.onplaying = function () {
+    if (badge) badge.textContent = "LIVE";
+  };
+  video.onerror = function () {
+    fallbackToPoster();
+  };
+
+  loadHlsScript(function (HlsLib) {
+    if (!activeDoorbell || activeDoorbell.streamUrl !== streamUrl) return;
+    if (HlsLib && typeof HlsLib.isSupported === "function" && HlsLib.isSupported()) {
+      try {
+        const hls = new HlsLib({ enableWorker: false, lowLatencyMode: true, manifestLoadingTimeOut: 10000 });
+        activeDoorbellHls = hls;
+        let retries = 0;
+        hls.loadSource(streamUrl);
+        hls.attachMedia(video);
+        hls.on(HlsLib.Events.MANIFEST_PARSED, function () {
+          try { video.play().catch(function () {}); } catch (e) {}
+        });
+        hls.on(HlsLib.Events.ERROR, function (_ev, data) {
+          if (!data || !data.fatal) return;
+          if (data.type === HlsLib.ErrorTypes.NETWORK_ERROR && retries < 2) {
+            retries += 1;
+            hls.startLoad();
+            return;
+          }
+          if (video.canPlayType("application/vnd.apple.mpegurl")) {
+            stopDoorbellVideo();
+            video.src = streamUrl;
+            try { video.play().catch(function () {}); } catch (e) {}
+            return;
+          }
+          fallbackToPoster();
+        });
+        return;
+      } catch (e) {}
+    }
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = streamUrl;
+      try { video.play().catch(function () {}); } catch (e) {}
+      return;
+    }
+    fallbackToPoster();
+  });
+}
 
 function safeDoorbellImage(raw) {
   const s = String(raw || "").trim();
@@ -1617,6 +1720,22 @@ function safeDoorbellImage(raw) {
     return /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s) ? s : "";
   }
   if (s.length > 2048 || /["'\\<>\s]/.test(s)) return "";
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+    const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+    if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" || host.indexOf("169.254.") === 0 || host.indexOf("10.") === 0 || host.indexOf("192.168.") === 0 || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+      return "";
+    }
+    return parsed.toString();
+  } catch (e) {
+    return "";
+  }
+}
+
+function safeDoorbellStream(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 2048 || /["'\\<>\s]/.test(s)) return "";
   try {
     const parsed = new URL(s);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
@@ -1658,6 +1777,8 @@ function playDoorbellChime() {
 function dismissDoorbell() {
   if (doorbellAutoTimer) { window.clearTimeout(doorbellAutoTimer); doorbellAutoTimer = 0; }
   if (doorbellTickTimer) { window.clearInterval(doorbellTickTimer); doorbellTickTimer = 0; }
+  activeDoorbell = null;
+  stopDoorbellVideo();
   const overlay = document.getElementById("doorbellOverlay");
   if (overlay) overlay.hidden = true;
 }
@@ -1670,6 +1791,9 @@ function applyDoorbell(raw) {
   const nowMs = Date.now();
   if (Number.isNaN(parsedAt) || parsedAt < nowMs - 90000 || parsedAt > nowMs + 60000) return;
   seenDoorbellIds[id] = parsedAt;
+
+  const isSilent = raw.silent === true;
+  if (isSilent && !activeDoorbell) return;
 
   const title = (typeof raw.title === "string" ? raw.title.trim() : "") || "Es klingelt an der Haustür";
   const source = raw.source === "test" ? "Testsignal" : raw.source === "webhook" ? "Haustür · Bridge" : "Bauhn · Tuya Cloud";
@@ -1692,17 +1816,33 @@ function applyDoorbell(raw) {
   const dismissBtn = document.getElementById("doorbellDismissBtn");
   if (!overlay || !mediaEl) return;
 
+  const nextImg = safeDoorbellImage(raw.image) || (isSilent && activeDoorbell ? activeDoorbell.image : "");
+  const nextStream = safeDoorbellStream(raw.streamUrl) || (isSilent && activeDoorbell ? activeDoorbell.streamUrl : "");
+  const prevStream = activeDoorbell ? activeDoorbell.streamUrl : "";
+  activeDoorbell = { id: id, image: nextImg, streamUrl: nextStream };
+
   if (srcEl) srcEl.textContent = source + timeStr;
   if (titleEl) titleEl.textContent = title.slice(0, 140);
 
-  const safeImg = safeDoorbellImage(raw.image);
-  if (safeImg) {
-    mediaEl.innerHTML = '<img class="ed-doorbell-img" alt="Türklingel-Schnappschuss" src="' + esc(safeImg) + '">';
+  if (nextStream) {
+    if (!isSilent || prevStream !== nextStream) {
+      stopDoorbellVideo();
+      mediaEl.innerHTML =
+        '<video id="doorbellVideo" class="ed-doorbell-img" autoplay muted playsinline' +
+        (nextImg ? ' poster="' + esc(nextImg) + '"' : '') +
+        '></video>' +
+        '<div id="doorbellLiveBadge" style="position:absolute;top:12px;left:12px;background:rgba(0,0,0,0.72);color:#fff;padding:4px 10px;border-radius:999px;font-family:var(--font-mono);font-size:0.75em;letter-spacing:0.08em">STREAM STARTET…</div>';
+      attachDoorbellVideo(nextStream, nextImg);
+    }
+  } else if (nextImg) {
+    stopDoorbellVideo();
+    mediaEl.innerHTML = '<img class="ed-doorbell-img" alt="Türklingel-Schnappschuss" src="' + esc(nextImg) + '">';
   } else {
+    stopDoorbellVideo();
     const headline = raw.source === "test" ? "Klingel-Test aktiv" : "Klingelsignal empfangen";
     const sub = raw.source === "test"
       ? "Bei echtem Klingeln der Bauhn-Kamera erscheint hier automatisch das entschlüsselte Tuya-Bild."
-      : "Die akkubetriebene Türklingel hat ausgelöst (kein Vorschaubild in diesem Ereignis).";
+      : "Kamera ist aufgewacht – Videostream oder Schnappschuss wird geladen…";
     mediaEl.innerHTML = '<div class="ed-doorbell-standby"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><strong>' + esc(headline) + '</strong><p>' + esc(sub) + '</p></div>';
   }
 
@@ -1717,9 +1857,10 @@ function applyDoorbell(raw) {
   };
   updateTimer();
   overlay.hidden = false;
-  if (dismissBtn && typeof dismissBtn.focus === "function") dismissBtn.focus();
-  playDoorbellChime();
-
+  if (!isSilent) {
+    if (dismissBtn && typeof dismissBtn.focus === "function") dismissBtn.focus();
+    playDoorbellChime();
+  }
   doorbellTickTimer = window.setInterval(updateTimer, 250);
   doorbellAutoTimer = window.setTimeout(dismissDoorbell, durSec * 1000);
 }
