@@ -185,6 +185,62 @@ function tuyaPlugin(): Plugin {
   };
 }
 
+function serverFnWarmupPlugin(): Plugin {
+  const SERVER_FN_MODULES = [
+    "/src/lib/board.functions.ts",
+    "/src/lib/apk-link.functions.ts",
+    "/src/lib/app-data/readiness.ts",
+  ];
+  return {
+    name: "app-builder:server-fn-warmup",
+    apply: "serve",
+    configureServer(server) {
+      const warmAll = async () => {
+        for (const modPath of SERVER_FN_MODULES) {
+          try {
+            await server.ssrLoadModule(modPath);
+          } catch {
+            // ignore transient warmup failures
+          }
+        }
+      };
+
+      if (server.httpServer) {
+        server.httpServer.once("listening", () => {
+          void warmAll();
+        });
+      } else {
+        void warmAll();
+      }
+
+      server.middlewares.use(async (req, _res, next) => {
+        const rawUrl = req.url ?? "";
+        if (!rawUrl.startsWith("/_serverFn/")) {
+          next();
+          return;
+        }
+        try {
+          const encodedId = rawUrl.slice("/_serverFn/".length).split(/[/?]/, 1)[0] ?? "";
+          if (encodedId) {
+            const decoded = JSON.parse(
+              Buffer.from(encodedId, "base64url").toString("utf8"),
+            ) as { file?: unknown };
+            if (typeof decoded?.file === "string") {
+              const cleanFile = decoded.file.split("?", 1)[0] ?? "";
+              if (cleanFile.startsWith("/src/") && !cleanFile.includes("..")) {
+                await server.ssrLoadModule(cleanFile);
+              }
+            }
+          }
+        } catch {
+          // let TanStack Start validate malformed IDs normally
+        }
+        next();
+      });
+    },
+  };
+}
+
 function authPopupPlugin(): Plugin {
   return {
     name: "app-builder:auth-popup",
@@ -292,6 +348,8 @@ export default defineConfig(({ command, isPreview }) => ({
     authPopupPlugin(),
     // Dev-only /__app-env, read by scripts/check-auth-invariant.mjs.
     appEnvPlugin(),
+    // Warm serverFn modules before tanstackStart handles /_serverFn/ in dev.
+    serverFnWarmupPlugin(),
     // PWA head + ?install=1 tutorial page; runs before Start/Nitro.
     grokPwaPlugin(),
     tailwindcss(),

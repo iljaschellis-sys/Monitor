@@ -617,6 +617,35 @@ async function getTuyaOpenApiToken(
   return token;
 }
 
+export function buildMovementConfigsSignAttempts(
+  deviceId: string,
+  bucket: string,
+  filePath: string,
+): Array<{ requestPath: string; signPath: string }> {
+  const cleanBucket = bucket.trim();
+  const cleanPath = filePath.trim();
+  if (
+    !deviceId.trim() ||
+    !cleanBucket ||
+    !cleanPath.startsWith("/") ||
+    cleanPath.includes("..") ||
+    /[&#?\s"'\\<>]/.test(cleanPath)
+  ) {
+    return [];
+  }
+  const basePath = `/v1.0/devices/${encodeURIComponent(deviceId.trim())}/movement-configs`;
+  const rawQueryPath = `${basePath}?bucket=${encodeURIComponent(cleanBucket)}&file_path=${cleanPath}`;
+  const encodedQueryPath = `${basePath}?bucket=${encodeURIComponent(cleanBucket)}&file_path=${encodeURIComponent(cleanPath)}`;
+  if (rawQueryPath === encodedQueryPath) {
+    return [{ requestPath: rawQueryPath, signPath: rawQueryPath }];
+  }
+  return [
+    { requestPath: rawQueryPath, signPath: rawQueryPath },
+    { requestPath: encodedQueryPath, signPath: rawQueryPath },
+    { requestPath: encodedQueryPath, signPath: encodedQueryPath },
+  ];
+}
+
 async function resolveTuyaOpenApiSignedPicUrl(
   picRef: TuyaPicReference,
   deviceId: string,
@@ -629,37 +658,43 @@ async function resolveTuyaOpenApiSignedPicUrl(
     const token = await getTuyaOpenApiToken(cfg);
     if (!token) return null;
     const base = REGION_MAP[cfg.region].apiBase;
-    const pathWithQuery =
-      `/v1.0/devices/${encodeURIComponent(deviceId)}/movement-configs` +
-      `?bucket=${encodeURIComponent(picRef.bucket)}&file_path=${encodeURIComponent(picRef.path)}`;
-    const sig = createTuyaOpenApiSignature({
-      accessId: cfg.accessId,
-      accessSecret: cfg.accessSecret,
-      method: "GET",
-      pathWithQuery,
-      accessToken: token,
-    });
-    const res = await fetch(`${base}${pathWithQuery}`, {
-      method: "GET",
-      headers: {
-        client_id: cfg.accessId,
-        access_token: token,
-        sign: sig.sign,
-        t: sig.t,
-        nonce: sig.nonce,
-        sign_method: "HMAC-SHA256",
-      },
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { success?: boolean; result?: unknown };
-    const signedUrl =
-      typeof json?.result === "string"
-        ? json.result.trim()
-        : json?.result && typeof json.result === "object" && typeof (json.result as Record<string, unknown>).url === "string"
-          ? String((json.result as Record<string, unknown>).url).trim()
-          : "";
-    return signedUrl.startsWith("https://") ? signedUrl : null;
+    const attempts = buildMovementConfigsSignAttempts(deviceId, picRef.bucket, picRef.path);
+    for (const attempt of attempts) {
+      const sig = createTuyaOpenApiSignature({
+        accessId: cfg.accessId,
+        accessSecret: cfg.accessSecret,
+        method: "GET",
+        pathWithQuery: attempt.signPath,
+        accessToken: token,
+      });
+      const res = await fetch(`${base}${attempt.requestPath}`, {
+        method: "GET",
+        headers: {
+          client_id: cfg.accessId,
+          access_token: token,
+          sign: sig.sign,
+          t: sig.t,
+          nonce: sig.nonce,
+          sign_method: "HMAC-SHA256",
+        },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as { success?: boolean; code?: number; result?: unknown };
+      if (json?.success) {
+        const signedUrl =
+          typeof json.result === "string"
+            ? json.result.trim()
+            : json.result &&
+                typeof json.result === "object" &&
+                typeof (json.result as Record<string, unknown>).url === "string"
+              ? String((json.result as Record<string, unknown>).url).trim()
+              : "";
+        if (signedUrl.startsWith("https://")) return signedUrl;
+      }
+      if (json?.code !== 1004) break;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -732,7 +767,6 @@ export async function resolveTuyaLiveStreamUrl(
             `/v1.0/users/${encodeURIComponent(uid)}/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
           ]
         : []),
-      `/v1.0/m/ipc/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
       `/v1.0/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
     ];
     for (const pathWithQuery of paths) {
@@ -1344,13 +1378,13 @@ async function handleOpenMqMessage(
   });
   if (!signal) return;
   const kind = signal.isWakeup ? "wake" : signal.hasPic ? "pic" : "ring";
-  if (!shouldEmitDeviceSignal(signal.deviceId, kind, signal.isWakeup ? 30_000 : 15_000)) {
+  if (!shouldEmitDeviceSignal(signal.deviceId, kind, signal.isWakeup ? 75_000 : 15_000)) {
     return;
   }
 
   const durationSec = signal.isWakeup ? 60 : DOORBELL_DEFAULT_DURATION_SEC;
   const recentWakeTs = runtimeState.recentSignals.get(`${signal.deviceId}:wake`) ?? 0;
-  const hadRecentWake = Date.now() - recentWakeTs < 65_000;
+  const hadRecentWake = Date.now() - recentWakeTs < 75_000;
 
   if (!hadRecentWake || kind === "wake") {
     const pushed = await pushDoorbellToBoard({

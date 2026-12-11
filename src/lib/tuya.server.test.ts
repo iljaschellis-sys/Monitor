@@ -7,6 +7,7 @@ import {
   safeDoorbellStreamUrl,
 } from "./doorbell.ts";
 import {
+  buildMovementConfigsSignAttempts,
   computeTuyaOpenMqPassword,
   decryptTuyaOpenMqData,
   decryptTuyaPicBuffer,
@@ -350,6 +351,30 @@ describe("Tuya OpenMQ auth, payload decryption, and snapshot extraction", () => 
       true,
     );
     assert.equal(isAllowedTuyaMediaHost("evil-server.example.net"), false);
+  });
+
+  it("prioritizes unencoded slash file_path for movement-configs OpenAPI signing and blocks unsafe paths", () => {
+    const attempts = buildMovementConfigsSignAttempts(
+      "bf193ece6df3685313kezd",
+      "ty-eu-storage30",
+      "/9af0cd-219204257-4f8960a1ecc8eae1/unify/1796996961.jpeg",
+    );
+    assert.equal(attempts.length, 3);
+    assert.equal(
+      attempts[0]?.signPath,
+      "/v1.0/devices/bf193ece6df3685313kezd/movement-configs?bucket=ty-eu-storage30&file_path=/9af0cd-219204257-4f8960a1ecc8eae1/unify/1796996961.jpeg",
+    );
+    assert.equal(attempts[0]?.requestPath, attempts[0]?.signPath);
+    assert.match(attempts[1]?.requestPath ?? "", /file_path=%2F/);
+    assert.equal(attempts[1]?.signPath, attempts[0]?.signPath);
+    assert.deepEqual(
+      buildMovementConfigsSignAttempts("dev1", "bucket", "/../etc/passwd"),
+      [],
+    );
+    assert.deepEqual(
+      buildMovementConfigsSignAttempts("dev1", "bucket", "/a&b=1"),
+      [],
+    );
   });
 });
 
