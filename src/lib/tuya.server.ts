@@ -549,11 +549,114 @@ async function readBoundedBytes(res: Response, maxBytes: number): Promise<Buffer
   return Buffer.concat(chunks);
 }
 
+let cachedOpenApiToken: { token: string; expiresAt: number } | null = null;
+
+async function getTuyaOpenApiToken(
+  cfg: Pick<TuyaConfig, "accessId" | "accessSecret" | "region">,
+): Promise<string | null> {
+  if (!cfg.accessId || !cfg.accessSecret) return null;
+  if (cachedOpenApiToken && cachedOpenApiToken.expiresAt > Date.now() + 30_000) {
+    return cachedOpenApiToken.token;
+  }
+  const base = REGION_MAP[cfg.region].apiBase;
+  const pathWithQuery = "/v1.0/token?grant_type=1";
+  const sig = createTuyaOpenApiSignature({
+    accessId: cfg.accessId,
+    accessSecret: cfg.accessSecret,
+    method: "GET",
+    pathWithQuery,
+  });
+  const res = await fetch(`${base}${pathWithQuery}`, {
+    method: "GET",
+    headers: {
+      client_id: cfg.accessId,
+      sign: sig.sign,
+      t: sig.t,
+      nonce: sig.nonce,
+      sign_method: "HMAC-SHA256",
+    },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as {
+    success?: boolean;
+    result?: { access_token?: string; expire_time?: number };
+  };
+  const token = json?.result?.access_token;
+  if (!json?.success || typeof token !== "string" || !token) return null;
+  const ttlMs = Math.max(60, Number(json.result?.expire_time ?? 3600)) * 1000;
+  cachedOpenApiToken = { token, expiresAt: Date.now() + ttlMs };
+  return token;
+}
+
+async function resolveTuyaOpenApiSignedPicUrl(
+  picRef: TuyaPicReference,
+  deviceId: string,
+  cfg: Pick<TuyaConfig, "accessId" | "accessSecret" | "region">,
+): Promise<string | null> {
+  if (!picRef.bucket || !picRef.path || !deviceId || !cfg.accessId || !cfg.accessSecret) {
+    return null;
+  }
+  try {
+    const token = await getTuyaOpenApiToken(cfg);
+    if (!token) return null;
+    const base = REGION_MAP[cfg.region].apiBase;
+    const pathWithQuery =
+      `/v1.0/devices/${encodeURIComponent(deviceId)}/movement-configs` +
+      `?bucket=${encodeURIComponent(picRef.bucket)}&file_path=${encodeURIComponent(picRef.path)}`;
+    const sig = createTuyaOpenApiSignature({
+      accessId: cfg.accessId,
+      accessSecret: cfg.accessSecret,
+      method: "GET",
+      pathWithQuery,
+      accessToken: token,
+    });
+    const res = await fetch(`${base}${pathWithQuery}`, {
+      method: "GET",
+      headers: {
+        client_id: cfg.accessId,
+        access_token: token,
+        sign: sig.sign,
+        t: sig.t,
+        nonce: sig.nonce,
+        sign_method: "HMAC-SHA256",
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { success?: boolean; result?: unknown };
+    const signedUrl =
+      typeof json?.result === "string"
+        ? json.result.trim()
+        : json?.result && typeof json.result === "object" && typeof (json.result as Record<string, unknown>).url === "string"
+          ? String((json.result as Record<string, unknown>).url).trim()
+          : "";
+    return signedUrl.startsWith("https://") ? signedUrl : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAndDecryptTuyaDoorbellImage(
   picRef: TuyaPicReference,
   region: TuyaRegion,
+  openApiContext?: {
+    deviceId: string;
+    accessId: string;
+    accessSecret: string;
+  },
 ): Promise<string> {
   const candidates = buildSafeTuyaCandidateUrls(picRef, region);
+  if (openApiContext) {
+    const signed = await resolveTuyaOpenApiSignedPicUrl(picRef, openApiContext.deviceId, {
+      accessId: openApiContext.accessId,
+      accessSecret: openApiContext.accessSecret,
+      region,
+    });
+    if (signed) {
+      candidates.unshift(signed);
+    }
+  }
   for (const rawUrl of candidates) {
     try {
       const safeUrl = await assertSafePublicUrl(rawUrl, { httpsOnly: true });
@@ -1036,15 +1139,9 @@ async function handleOpenMqMessage(
   if (!signal) return;
   if (!shouldEmitDeviceSignal(signal.deviceId, signal.hasPic)) return;
 
-  let image = "";
-  if (signal.picRef) {
-    image = await fetchAndDecryptTuyaDoorbellImage(signal.picRef, cfg.region);
-  }
-
   const pushed = await pushDoorbellToBoard({
     boardCode: cfg.boardCode || undefined,
     title: signal.title,
-    image: image || undefined,
     source: "tuya",
     durationSec: DOORBELL_DEFAULT_DURATION_SEC,
   });
@@ -1054,6 +1151,23 @@ async function handleOpenMqMessage(
     runtimeState.lastError = null;
   } else if (pushed.error) {
     runtimeState.lastError = pushed.error;
+  }
+
+  if (signal.picRef) {
+    const image = await fetchAndDecryptTuyaDoorbellImage(signal.picRef, cfg.region, {
+      deviceId: signal.deviceId,
+      accessId: cfg.accessId,
+      accessSecret: cfg.accessSecret,
+    });
+    if (image) {
+      await pushDoorbellToBoard({
+        boardCode: cfg.boardCode || undefined,
+        title: signal.title,
+        image,
+        source: "tuya",
+        durationSec: DOORBELL_DEFAULT_DURATION_SEC,
+      });
+    }
   }
 }
 

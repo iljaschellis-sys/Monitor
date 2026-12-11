@@ -1,7 +1,7 @@
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
 import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
 import { d as normalizeSolixUrl, i as DEFAULT_TOOLS, l as manualToLive, n as DEFAULT_PREFS, p as parseSolixPayload, u as mergeAgenda } from "./solix-DYzlyzkj.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.functions-B2hmoLzC.js
+// node_modules/.nitro/vite/services/ssr/assets/board.functions-gqEB9I9t.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -502,7 +502,7 @@ var getTuyaStatus_createServerFn_handler = createServerRpc({
 	filename: "src/lib/board.functions.ts"
 }, (opts) => getTuyaStatus.__executeServer(opts));
 var getTuyaStatus = createServerFn({ method: "GET" }).handler(getTuyaStatus_createServerFn_handler, async () => {
-	const { getTuyaBridgeStatus } = await import("./tuya.server-B81wG1NM.mjs");
+	const { getTuyaBridgeStatus } = await import("./tuya.server-CCgfEd0M.mjs");
 	return getTuyaBridgeStatus();
 });
 var triggerDoorbellTest_createServerFn_handler = createServerRpc({
@@ -517,7 +517,7 @@ var triggerDoorbellTest = createServerFn({ method: "POST" }).validator(object({
 })).handler(triggerDoorbellTest_createServerFn_handler, async ({ data }) => {
 	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
-	const { pushDoorbellToBoard } = await import("./tuya.server-B81wG1NM.mjs");
+	const { pushDoorbellToBoard } = await import("./tuya.server-CCgfEd0M.mjs");
 	return pushDoorbellToBoard({
 		boardId: data.boardId,
 		boardCode: data.boardCode,
