@@ -19,10 +19,15 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies and build
-        run: npm ci && npm run build
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci || npm install
+          else
+            npm install
+          fi
+          npm run build
 
       - name: Publish updated Fire TV APK to Release v.1.0
         env:
