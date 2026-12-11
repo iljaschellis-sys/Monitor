@@ -64,6 +64,9 @@ const BUCKET_RE = /^[a-z0-9][a-z0-9-]{2,62}$/;
 const ALLOWED_MEDIA_HOST_SUFFIXES = [
   ".amazonaws.com",
   ".aliyuncs.com",
+  ".cloudfront.net",
+  ".myhuaweicloud.com",
+  ".tuya-inc.com",
   ".tuyaeu.com",
   ".tuyaus.com",
   ".tuyacn.com",
@@ -729,6 +732,7 @@ export async function resolveTuyaLiveStreamUrl(
             `/v1.0/users/${encodeURIComponent(uid)}/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
           ]
         : []),
+      `/v1.0/m/ipc/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
       `/v1.0/devices/${encodeURIComponent(deviceId)}/stream/actions/allocate`,
     ];
     for (const pathWithQuery of paths) {
@@ -768,6 +772,57 @@ export async function resolveTuyaLiveStreamUrl(
     // ignore
   }
   return null;
+}
+
+export async function captureTuyaCameraSnapshot(
+  deviceId: string,
+  cfg: Pick<TuyaConfig, "accessId" | "accessSecret" | "region">,
+): Promise<string> {
+  if (!deviceId || !cfg.accessId || !cfg.accessSecret) return "";
+  try {
+    const token = await getTuyaOpenApiToken(cfg);
+    if (!token) return "";
+    const base = REGION_MAP[cfg.region].apiBase;
+    const pathWithQuery = `/v1.0/cameras/${encodeURIComponent(deviceId)}/actions/capture`;
+    const body = "{}";
+    const sig = createTuyaOpenApiSignature({
+      accessId: cfg.accessId,
+      accessSecret: cfg.accessSecret,
+      method: "POST",
+      pathWithQuery,
+      body,
+      accessToken: token,
+    });
+    const res = await fetch(`${base}${pathWithQuery}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        client_id: cfg.accessId,
+        access_token: token,
+        sign: sig.sign,
+        t: sig.t,
+        nonce: sig.nonce,
+        sign_method: "HMAC-SHA256",
+      },
+      body,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return "";
+    const json = (await res.json()) as {
+      success?: boolean;
+      result?: unknown;
+    };
+    if (!json?.success || !json.result) return "";
+    const picRef = tryDecodePicMetadata(json.result);
+    if (!picRef) return "";
+    return await fetchAndDecryptTuyaDoorbellImage(picRef, cfg.region, {
+      deviceId,
+      accessId: cfg.accessId,
+      accessSecret: cfg.accessSecret,
+    });
+  } catch {
+    return "";
+  }
 }
 
 export async function fetchAndDecryptTuyaDoorbellImage(
@@ -1293,11 +1348,11 @@ async function handleOpenMqMessage(
     return;
   }
 
-  const durationSec = signal.isWakeup ? 45 : DOORBELL_DEFAULT_DURATION_SEC;
+  const durationSec = signal.isWakeup ? 60 : DOORBELL_DEFAULT_DURATION_SEC;
   const recentWakeTs = runtimeState.recentSignals.get(`${signal.deviceId}:wake`) ?? 0;
-  const hadRecentWake = Date.now() - recentWakeTs < 60_000;
+  const hadRecentWake = Date.now() - recentWakeTs < 65_000;
 
-  if (!signal.isWakeup || !hadRecentWake || kind === "wake") {
+  if (!hadRecentWake || kind === "wake") {
     const pushed = await pushDoorbellToBoard({
       boardCode: cfg.boardCode || undefined,
       title: signal.title,
@@ -1325,8 +1380,20 @@ async function handleOpenMqMessage(
         streamUrl,
         silent: true,
         source: "tuya",
-        durationSec: 45,
+        durationSec: 60,
       });
+    } else {
+      const capImg = await captureTuyaCameraSnapshot(signal.deviceId, cfg);
+      if (capImg) {
+        await pushDoorbellToBoard({
+          boardCode: cfg.boardCode || undefined,
+          title: signal.title,
+          image: capImg,
+          silent: true,
+          source: "tuya",
+          durationSec: 60,
+        });
+      }
     }
   }
 
