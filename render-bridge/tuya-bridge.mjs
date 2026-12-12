@@ -338,11 +338,86 @@ async function registerGo2RtcStream(srcUrl) {
   }
 }
 
-async function probeTuyaStreams({ applyToGo2Rtc = false } = {}) {
+async function probeTuyaStreams({ applyToGo2Rtc = false, wake = false } = {}) {
   if (!TUYA_ACCESS_ID || !TUYA_ACCESS_SECRET || !TUYA_DEVICE_ID) {
     return { ok: false, error: "Tuya OpenAPI Zugangsdaten fehlen.", tries: [] };
   }
   const token = await getTuyaAccessToken();
+
+  let wakeResult = null;
+  if (wake) {
+    try {
+      const wakeResp = await tuyaOpenApiRequest(
+        "POST",
+        `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}/commands`,
+        { commands: [{ code: "wireless_awake", value: true }] },
+        token,
+      );
+      wakeResult = {
+        success: Boolean(wakeResp?.success),
+        code: wakeResp?.code ?? null,
+        msg: wakeResp?.msg ?? null,
+      };
+      if (wakeResp?.success) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    } catch (err) {
+      wakeResult = {
+        success: false,
+        code: null,
+        msg: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  let deviceInfo = null;
+  try {
+    const devResp = await tuyaOpenApiRequest(
+      "GET",
+      `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}`,
+      null,
+      token,
+    );
+    if (devResp?.success && devResp.result) {
+      const r = devResp.result;
+      deviceInfo = {
+        online: Boolean(r.online),
+        category: r.category || null,
+        productName: r.product_name || null,
+        statusCodes: Array.isArray(r.status) ? r.status.map((s) => s?.code).filter(Boolean) : [],
+      };
+    } else {
+      deviceInfo = {
+        online: null,
+        code: devResp?.code ?? null,
+        msg: devResp?.msg ?? null,
+      };
+    }
+  } catch (err) {
+    deviceInfo = { error: err instanceof Error ? err.message : String(err) };
+  }
+
+  let webrtcCheck = null;
+  try {
+    const rtcResp = await tuyaOpenApiRequest(
+      "GET",
+      `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}/webrtc-configs`,
+      null,
+      token,
+    );
+    webrtcCheck = {
+      success: Boolean(rtcResp?.success),
+      code: rtcResp?.code ?? null,
+      msg: rtcResp?.msg ?? null,
+    };
+  } catch (err) {
+    webrtcCheck = {
+      success: false,
+      code: null,
+      msg: err instanceof Error ? err.message : String(err),
+    };
+  }
+
   const endpoints = [
     `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}/stream/actions/allocate`,
     ...(TUYA_APP_UID
@@ -386,7 +461,15 @@ async function probeTuyaStreams({ applyToGo2Rtc = false } = {}) {
             state.lastAllocateError = null;
             console.log(`[Bridge] Tuya OpenAPI ${streamType.toUpperCase()}-Stream in go2rtc registriert.`);
           }
-          return { ok: true, matchedType: streamType, urlScheme: scheme, tries };
+          return {
+            ok: true,
+            matchedType: streamType,
+            urlScheme: scheme,
+            wake: wakeResult,
+            device: deviceInfo,
+            webrtc: webrtcCheck,
+            tries,
+          };
         }
       } catch (err) {
         tries.push({
@@ -402,7 +485,13 @@ async function probeTuyaStreams({ applyToGo2Rtc = false } = {}) {
     }
   }
 
-  return { ok: false, tries };
+  return {
+    ok: false,
+    wake: wakeResult,
+    device: deviceInfo,
+    webrtc: webrtcCheck,
+    tries,
+  };
 }
 
 async function ensureTuyaStreamAllocated(force = false) {
@@ -828,7 +917,8 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const apply = parsed.searchParams.get("apply") === "1";
-      const result = await probeTuyaStreams({ applyToGo2Rtc: apply });
+      const wake = parsed.searchParams.get("wake") === "1";
+      const result = await probeTuyaStreams({ applyToGo2Rtc: apply, wake });
       res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(result));
     } catch (err) {
