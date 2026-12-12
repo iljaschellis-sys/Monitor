@@ -1,5 +1,11 @@
 import { spawn } from "node:child_process";
-import { createDecipheriv, createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -64,6 +70,10 @@ const state = {
   lastTriggerReason: null,
   lastWakePushMs: 0,
   lastRingPushMs: 0,
+  allocatedStreamType: null,
+  allocatedExpiresAt: 0,
+  lastAllocateAttemptMs: 0,
+  lastAllocateError: null,
 };
 
 function yamlQuote(value) {
@@ -261,6 +271,178 @@ function md5Hex(input) {
   return createHash("md5").update(input, "utf8").digest("hex");
 }
 
+function sha256Hex(input) {
+  return createHash("sha256").update(input || "", "utf8").digest("hex");
+}
+
+const tuyaTokenCache = {
+  token: "",
+  expiresAt: 0,
+};
+let allocateInFlight = null;
+
+async function tuyaOpenApiRequest(method, pathWithQuery, bodyObj = null, accessToken = "") {
+  const host = REGION_OPENAPI_HOSTS[TUYA_REGION] || REGION_OPENAPI_HOSTS.eu;
+  const t = String(Date.now());
+  const bodyStr = bodyObj ? JSON.stringify(bodyObj) : "";
+  const contentHash = sha256Hex(bodyStr);
+  const upperMethod = method.toUpperCase();
+  const stringToSign = `${upperMethod}\n${contentHash}\n\n${pathWithQuery}`;
+  const signPayload = accessToken
+    ? `${TUYA_ACCESS_ID}${accessToken}${t}${stringToSign}`
+    : `${TUYA_ACCESS_ID}${t}${stringToSign}`;
+  const sign = createHmac("sha256", TUYA_ACCESS_SECRET)
+    .update(signPayload, "utf8")
+    .digest("hex")
+    .toUpperCase();
+
+  const headers = {
+    client_id: TUYA_ACCESS_ID,
+    sign,
+    sign_method: "HMAC-SHA256",
+    t,
+  };
+  if (accessToken) headers.access_token = accessToken;
+  if (bodyStr) headers["content-type"] = "application/json";
+
+  const res = await fetch(`https://${host}${pathWithQuery}`, {
+    method: upperMethod,
+    headers,
+    ...(bodyStr ? { body: bodyStr } : {}),
+    signal: AbortSignal.timeout(8000),
+  });
+  return res.json();
+}
+
+async function getTuyaAccessToken() {
+  if (tuyaTokenCache.token && tuyaTokenCache.expiresAt > Date.now() + 60_000) {
+    return tuyaTokenCache.token;
+  }
+  const data = await tuyaOpenApiRequest("GET", "/v1.0/token?grant_type=1");
+  if (!data?.success || !data?.result?.access_token) {
+    throw new Error(`Token-Fehler (${data?.code ?? "-"}: ${data?.msg ?? "unknown"})`);
+  }
+  const ttlSec = Math.max(120, Number(data.result.expire_time || 7200) || 7200);
+  tuyaTokenCache.token = data.result.access_token;
+  tuyaTokenCache.expiresAt = Date.now() + ttlSec * 1000;
+  return tuyaTokenCache.token;
+}
+
+async function registerGo2RtcStream(srcUrl) {
+  const endpoint = `http://${GO2RTC_HOST}:${GO2RTC_PORT}/api/streams?name=${encodeURIComponent(
+    GO2RTC_STREAM_NAME,
+  )}&src=${encodeURIComponent(srcUrl)}`;
+  const res = await fetch(endpoint, { method: "PUT", signal: AbortSignal.timeout(4000) });
+  if (!res.ok) {
+    throw new Error(`go2rtc PUT /api/streams HTTP ${res.status}`);
+  }
+}
+
+async function probeTuyaStreams({ applyToGo2Rtc = false } = {}) {
+  if (!TUYA_ACCESS_ID || !TUYA_ACCESS_SECRET || !TUYA_DEVICE_ID) {
+    return { ok: false, error: "Tuya OpenAPI Zugangsdaten fehlen.", tries: [] };
+  }
+  const token = await getTuyaAccessToken();
+  const endpoints = [
+    `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}/stream/actions/allocate`,
+    ...(TUYA_APP_UID
+      ? [
+          `/v1.0/users/${encodeURIComponent(TUYA_APP_UID)}/devices/${encodeURIComponent(
+            TUYA_DEVICE_ID,
+          )}/stream/actions/allocate`,
+        ]
+      : []),
+  ];
+
+  const tries = [];
+  for (const endpoint of endpoints) {
+    for (const streamType of ["rtsp", "hls"]) {
+      try {
+        const resp = await tuyaOpenApiRequest("POST", endpoint, { type: streamType }, token);
+        const rawUrl = typeof resp?.result?.url === "string" ? resp.result.url : "";
+        let scheme = "";
+        if (rawUrl) {
+          try {
+            scheme = new URL(rawUrl).protocol.replace(/:$/, "");
+          } catch {
+            scheme = "unknown";
+          }
+        }
+        tries.push({
+          endpoint,
+          type: streamType,
+          success: Boolean(resp?.success && rawUrl),
+          code: resp?.code ?? null,
+          msg: resp?.msg ?? null,
+          hasUrl: Boolean(rawUrl),
+          urlScheme: scheme || null,
+        });
+        if (resp?.success && rawUrl) {
+          if (applyToGo2Rtc && state.go2rtcRunning) {
+            const go2rtcSrc = streamType === "hls" ? `ffmpeg:${rawUrl}` : rawUrl;
+            await registerGo2RtcStream(go2rtcSrc);
+            state.allocatedStreamType = streamType;
+            state.allocatedExpiresAt = Date.now() + 90_000;
+            state.lastAllocateError = null;
+            console.log(`[Bridge] Tuya OpenAPI ${streamType.toUpperCase()}-Stream in go2rtc registriert.`);
+          }
+          return { ok: true, matchedType: streamType, urlScheme: scheme, tries };
+        }
+      } catch (err) {
+        tries.push({
+          endpoint,
+          type: streamType,
+          success: false,
+          code: null,
+          msg: err instanceof Error ? err.message : String(err),
+          hasUrl: false,
+          urlScheme: null,
+        });
+      }
+    }
+  }
+
+  return { ok: false, tries };
+}
+
+async function ensureTuyaStreamAllocated(force = false) {
+  if (GO2RTC_SOURCE) return false;
+  if (!TUYA_ACCESS_ID || !TUYA_ACCESS_SECRET || !TUYA_DEVICE_ID || !state.go2rtcRunning) {
+    return false;
+  }
+  const now = Date.now();
+  if (!force && state.allocatedExpiresAt > now) {
+    return true;
+  }
+  if (!force && now - state.lastAllocateAttemptMs < 20_000) {
+    return false;
+  }
+  if (allocateInFlight) {
+    return allocateInFlight;
+  }
+  state.lastAllocateAttemptMs = now;
+  allocateInFlight = (async () => {
+    try {
+      const result = await probeTuyaStreams({ applyToGo2Rtc: true });
+      if (!result.ok) {
+        const lastTry = result.tries?.[0];
+        const summary = lastTry ? `${lastTry.type}:${lastTry.code ?? "-"}:${lastTry.msg ?? "-"}` : "none";
+        state.lastAllocateError = summary;
+        console.warn(`[Bridge] Tuya Stream-Allocate nicht verfügbar (${summary})`);
+      }
+      return result.ok;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      state.lastAllocateError = msg;
+      console.warn("[Bridge] Tuya Stream-Allocate Fehler:", msg);
+      return false;
+    } finally {
+      allocateInFlight = null;
+    }
+  })();
+  return allocateInFlight;
+}
+
 function trimTrailingControlChars(value) {
   let end = value.length;
   while (end > 0) {
@@ -361,10 +543,12 @@ function handleTuyaMessage(msg) {
     if (prop?.code === "initiative_message" && typeof prop.value === "string") {
       try {
         const decoded = JSON.parse(Buffer.from(prop.value, "base64").toString("utf8"));
-        console.log("[Bridge] initiative_message erkannt:", decoded?.cmd || "event");
+        const keys = decoded && typeof decoded === "object" ? Object.keys(decoded).join(",") : "-";
+        console.log(`[Bridge] initiative_message erkannt: ${decoded?.cmd || "event"} keys=${keys}`);
         if (decoded?.cmd === "ipc_doorbell" || decoded?.alarm === true) {
           state.lastRingPushMs = now;
           state.lastWakePushMs = now;
+          void ensureTuyaStreamAllocated(true);
           void pushSmeeDoorbell("Klingel", { source: "tuya" });
           return;
         }
@@ -381,6 +565,7 @@ function handleTuyaMessage(msg) {
     state.lastRingPushMs = now;
     state.lastWakePushMs = now;
     console.log("[Bridge] Klingel-Ereignis (doorbell_pic/alarm) erkannt -> sende Popup");
+    void ensureTuyaStreamAllocated(true);
     void pushSmeeDoorbell("Klingel", { source: "tuya" });
     return;
   }
@@ -393,6 +578,7 @@ function handleTuyaMessage(msg) {
   if (isWakeEvent && now - state.lastWakePushMs > 12_000 && now - state.lastRingPushMs > 12_000) {
     state.lastWakePushMs = now;
     console.log("[Bridge] Sofort-Aufwachen erkannt -> sende Popup");
+    void ensureTuyaStreamAllocated(true);
     void pushSmeeDoorbell("Popup", { source: "tuya" });
   }
 }
@@ -614,6 +800,8 @@ const server = http.createServer(async (req, res) => {
         go2rtcRunning: state.go2rtcRunning,
         go2rtcConfigured: hasGo2RtcConfig(),
         go2rtcSourceMode: getGo2RtcSourceMode(),
+        allocatedStreamType: state.allocatedExpiresAt > Date.now() ? state.allocatedStreamType : null,
+        lastAllocateError: state.lastAllocateError,
         tuyaConfigured: Boolean(TUYA_ACCESS_ID && TUYA_ACCESS_SECRET && TUYA_DEVICE_ID),
         smeeConfigured: Boolean(SMEE_URL),
         streamName: GO2RTC_STREAM_NAME,
@@ -632,12 +820,31 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === "/stream-probe" && method === "GET") {
+    if (!verifyToken(req)) {
+      res.writeHead(401, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const apply = parsed.searchParams.get("apply") === "1";
+      const result = await probeTuyaStreams({ applyToGo2Rtc: apply });
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      res.writeHead(502, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+    }
+    return;
+  }
+
   if (pathname === "/ring" && (method === "POST" || method === "GET")) {
     if (!verifyToken(req)) {
       res.writeHead(401, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ ok: false, error: "Unauthorized" }));
       return;
     }
+    void ensureTuyaStreamAllocated(false);
     const ok = await pushSmeeDoorbell("ManualRing", { source: "tuya" });
     res.writeHead(ok ? 200 : 502, { "content-type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ ok, ...buildDoorbellPayload(req) }));
@@ -645,6 +852,17 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (isAllowedGo2RtcPath(pathname)) {
+    if (
+      pathname === "/stream.html" ||
+      pathname === "/player" ||
+      pathname.startsWith("/api/") ||
+      pathname === "/stream.m3u8" ||
+      pathname === "/stream.mp4" ||
+      pathname === "/snapshot.jpg" ||
+      pathname === "/snapshot.jpeg"
+    ) {
+      await ensureTuyaStreamAllocated(false);
+    }
     proxyHttpToGo2Rtc(req, res);
     return;
   }
@@ -653,12 +871,14 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ ok: false, error: "Not Found" }));
 });
 
-server.on("upgrade", (req, clientSocket, head) => {
+server.on("upgrade", async (req, clientSocket, head) => {
   const parsed = new URL(req.url || "/", "http://127.0.0.1");
   if (!parsed.pathname.startsWith("/api/ws") && parsed.pathname !== "/ws") {
     clientSocket.destroy();
     return;
   }
+
+  await ensureTuyaStreamAllocated(false);
 
   const target = net.connect(GO2RTC_PORT, GO2RTC_HOST, () => {
     const rawHeaders = Object.entries(req.headers)

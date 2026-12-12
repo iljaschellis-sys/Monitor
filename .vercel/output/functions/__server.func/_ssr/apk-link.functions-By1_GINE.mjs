@@ -1,8 +1,8 @@
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
 import { t as createServerFn } from "./ssr.mjs";
 import { o as object, s as string } from "../_libs/zod.mjs";
-import { t as APK_RELEASE_URL } from "./solix-D53wDJYY.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/apk-link.functions-tKZkVwd4.js
+import { t as APK_RELEASE_URL } from "./solix-HqRFgJBI.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/apk-link.functions-By1_GINE.js
 function buildPermanentApkUrl(_code, _origin = "") {
 	return APK_RELEASE_URL;
 }

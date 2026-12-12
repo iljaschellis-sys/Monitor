@@ -1,9 +1,9 @@
 import { o as __toESM } from "../_runtime.mjs";
 import { t as createServerFn } from "./ssr.mjs";
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
-import { C as safeDoorbellStreamUrl, S as safeDoorbellImageUrl, T as zonedParts, _ as normalizeIncomingDoorbell, a as DEFAULT_PREFS, b as parseSolixPayload, c as addDaysYmd, d as eventYmd, f as isUpcoming, g as normalizeDoorbellStreamName, h as normalizeDoorbellBridgeUrl, l as buildDoorbellBridgeMedia, m as mergeAgenda, o as DEFAULT_SOLIX_URL, p as manualToLive, r as DEFAULT_DOORBELL_BRIDGE_URL$1, s as DEFAULT_TOOLS, t as APK_RELEASE_URL, u as eventSortKey, v as normalizeSolixUrl, w as weatherLabel, x as safeDoorbellEmbedUrl, y as pad2 } from "./solix-D53wDJYY.mjs";
+import { C as safeDoorbellStreamUrl, S as safeDoorbellImageUrl, T as zonedParts, _ as normalizeIncomingDoorbell, a as DEFAULT_PREFS, b as parseSolixPayload, c as addDaysYmd, d as eventYmd, f as isUpcoming, g as normalizeDoorbellStreamName, h as normalizeDoorbellBridgeUrl, l as buildDoorbellBridgeMedia, m as mergeAgenda, o as DEFAULT_SOLIX_URL, p as manualToLive, r as DEFAULT_DOORBELL_BRIDGE_URL$1, s as DEFAULT_TOOLS, t as APK_RELEASE_URL, u as eventSortKey, v as normalizeSolixUrl, w as weatherLabel, x as safeDoorbellEmbedUrl, y as pad2 } from "./solix-HqRFgJBI.mjs";
 import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
-import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-sBpJ7XIQ.mjs";
+import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-CjUY3kUi.mjs";
 import { c as normalizeSolixChart, l as normalizeVariation, o as normalizeMonitor, s as normalizeSlots } from "./look-BA4VzqI4.mjs";
 import { n as stockTheme } from "./stock-CJui9mDw.mjs";
 import { a as require_react, i as require_jsx_runtime, r as useQueryClient, t as useQuery } from "../_libs/react+tanstack__react-query.mjs";
@@ -12,7 +12,7 @@ import { t as Hls } from "../_libs/hls.js.mjs";
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-D2h_B8ah.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-CMSeCkNR.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
@@ -1809,13 +1809,6 @@ function DoorbellMediaPlayer({ event }) {
 		}
 		setStreamError("HLS wird von diesem Browser nicht direkt unterstützt.");
 	}, [mode, hlsUrl]);
-	(0, import_react.useEffect)(() => {
-		if (mode !== "image" || !imageUrl) return;
-		const timer = window.setInterval(() => {
-			setImgBust(Date.now());
-		}, 3500);
-		return () => window.clearInterval(timer);
-	}, [mode, imageUrl]);
 	const refreshedImageUrl = (0, import_react.useMemo)(() => {
 		if (!imageUrl) return "";
 		try {
@@ -2864,7 +2857,7 @@ function useHerd(code, options) {
 		const currentSnap = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? normalizeSnap(snap, code);
 		if (!currentSnap?.board) return false;
 		const currentBoard = currentSnap.board;
-		const bridgeUrl = currentBoard.prefs?.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge.onrender.com";
+		const bridgeUrl = currentBoard.prefs?.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge-1.onrender.com";
 		const streamName = normalizeDoorbellStreamName(currentBoard.prefs?.doorbell?.streamName);
 		const live = options?.live === true;
 		const silent = options?.silent === true || live;

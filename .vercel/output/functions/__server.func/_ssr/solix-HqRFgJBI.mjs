@@ -1,4 +1,4 @@
-// node_modules/.nitro/vite/services/ssr/assets/solix-D53wDJYY.js
+// node_modules/.nitro/vite/services/ssr/assets/solix-HqRFgJBI.js
 var APK_RELEASE_URL = "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
 var DEFAULT_TOOLS = {
 	clock: true,
@@ -15,7 +15,7 @@ var DEFAULT_TOOLS = {
 	doorbell: true
 };
 var DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
-var DEFAULT_DOORBELL_BRIDGE_URL$1 = "https://herd-tuya-bridge.onrender.com";
+var DEFAULT_DOORBELL_BRIDGE_URL$1 = "https://herd-tuya-bridge-1.onrender.com";
 var DEFAULT_PREFS = {
 	theme: "auto",
 	tools: { ...DEFAULT_TOOLS },
@@ -158,7 +158,7 @@ function mergeAgenda(groups, timeZone, now = /* @__PURE__ */ new Date(), options
 	const cap = days >= 14 ? 28 : days > 2 ? 20 : 10;
 	return merged.slice(0, cap);
 }
-var DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge.onrender.com";
+var DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge-1.onrender.com";
 var DEFAULT_DOORBELL_STREAM_NAME = "doorbell";
 function hasControlChar(value) {
 	for (let i = 0; i < value.length; i += 1) {
@@ -222,7 +222,7 @@ function buildDoorbellBridgeMedia(bridgeUrlRaw, streamNameRaw) {
 	if (!base) return {};
 	const src = encodeURIComponent(normalizeDoorbellStreamName(streamNameRaw));
 	return {
-		embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`,
+		embedUrl: `${base}/stream.html?src=${src}&mode=mse,hls,webrtc`,
 		streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
 		mp4Url: `${base}/api/stream.mp4?src=${src}`,
 		image: `${base}/api/frame.jpeg?src=${src}&t=${Date.now()}`
