@@ -283,6 +283,10 @@ function handleTuyaMessage(msg) {
 
   const now = Date.now();
   const props = Array.isArray(bizData.properties) ? bizData.properties : [];
+  const propCodes = props.map((p) => p?.code).filter(Boolean);
+  console.log(
+    `[Bridge] TuyaOpenMQ Event: bizCode=${bizCode || "-"} dev=${devId || "-"} props=${propCodes.join(",") || "-"}`,
+  );
 
   for (const prop of props) {
     if (prop?.code === "initiative_message" && typeof prop.value === "string") {
@@ -301,8 +305,19 @@ function handleTuyaMessage(msg) {
     }
   }
 
+  const hasDoorbellProp = props.some((p) =>
+    ["doorbell_pic", "alarm_message", "doorbell_record"].includes(p?.code),
+  );
+  if (hasDoorbellProp && now - state.lastRingPushMs > 5_000) {
+    state.lastRingPushMs = now;
+    state.lastWakePushMs = now;
+    console.log("[Bridge] Klingel-Ereignis (doorbell_pic/alarm) erkannt -> sende Popup");
+    void pushSmeeDoorbell("Klingel", { source: "tuya" });
+    return;
+  }
+
   const isWakeProp = props.some((p) =>
-    ["wireless_powermode", "wireless_electricity", "sd_status", "doorbell_pic"].includes(p?.code),
+    ["wireless_powermode", "wireless_electricity", "sd_status", "wireless_awake"].includes(p?.code),
   );
   const isWakeEvent = bizCode === "deviceOnline" || isWakeProp;
 
@@ -439,7 +454,13 @@ function isAllowedGo2RtcPath(pathname) {
     pathname === "/stream.mp4" ||
     pathname === "/snapshot.jpg" ||
     pathname === "/snapshot.jpeg" ||
-    pathname.startsWith("/api/")
+    pathname === "/api/ws" ||
+    pathname === "/api/webrtc" ||
+    pathname === "/api/stream.m3u8" ||
+    pathname === "/api/stream.mp4" ||
+    pathname === "/api/stream.mjpeg" ||
+    pathname === "/api/frame.jpeg" ||
+    pathname.startsWith("/api/hls/")
   );
 }
 
