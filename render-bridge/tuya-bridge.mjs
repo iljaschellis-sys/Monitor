@@ -277,16 +277,17 @@ function handleTuyaMessage(msg) {
   const bizData = msg.bizData && typeof msg.bizData === "object" ? msg.bizData : {};
   const devId = typeof bizData.devId === "string" ? bizData.devId : "";
 
-  if (TUYA_DEVICE_ID && devId && devId !== TUYA_DEVICE_ID) {
-    return;
-  }
-
   const now = Date.now();
   const props = Array.isArray(bizData.properties) ? bizData.properties : [];
   const propCodes = props.map((p) => p?.code).filter(Boolean);
   console.log(
     `[Bridge] TuyaOpenMQ Event: bizCode=${bizCode || "-"} dev=${devId || "-"} props=${propCodes.join(",") || "-"}`,
   );
+
+  if (TUYA_DEVICE_ID && devId && devId !== TUYA_DEVICE_ID) {
+    console.log(`[Bridge] Event ignoriert (devId=${devId} != TUYA_DEVICE_ID=${TUYA_DEVICE_ID})`);
+    return;
+  }
 
   for (const prop of props) {
     if (prop?.code === "initiative_message" && typeof prop.value === "string") {
@@ -354,7 +355,7 @@ function connectTuyaOpenMQ() {
     ws.on("open", () => {
       state.mqttConnected = true;
       retryDelay = 2000;
-      console.log(`[Bridge] Verbunden mit TuyaOpenMQ (${TUYA_REGION.toUpperCase()})`);
+      console.log(`[Bridge] Verbunden mit TuyaOpenMQ (${TUYA_REGION.toUpperCase()} / ${TUYA_ENV})`);
       pingTimer = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.ping();
@@ -380,9 +381,13 @@ function connectTuyaOpenMQ() {
             const decrypted = decryptTuyaPayload(wrapper.data, TUYA_ACCESS_SECRET);
             if (decrypted) {
               handleTuyaMessage(decrypted);
+            } else {
+              console.warn("[Bridge] Tuya-Payload konnte nicht entschlüsselt werden (TUYA_ACCESS_SECRET prüfen).");
             }
           } else if (wrapper && typeof wrapper === "object") {
             handleTuyaMessage(wrapper);
+          } else {
+            console.log("[Bridge] Unbekanntes Pulsar-Payload:", innerStr.slice(0, 120));
           }
         }
       } catch (err) {
