@@ -681,7 +681,24 @@ export const checkDoorbellBridge = createServerFn({ method: "GET" })
           error: `Bridge antwortet mit Status ${fetched.status}.`,
         };
       }
-      const parsed = JSON.parse(fetched.text) as Record<string, unknown>;
+      const trimmed = fetched.text.trim();
+      if (trimmed.toLowerCase() === "ok") {
+        return {
+          ok: false,
+          error:
+            "Diese URL liefert nur „ok“ (alte Bridge ohne go2rtc). Bitte die neue Render-URL (z. B. https://herd-tuya-bridge-1.onrender.com) eintragen.",
+        };
+      }
+      let parsed: Record<string, unknown>;
+      try {
+        const json = JSON.parse(trimmed) as unknown;
+        if (!json || typeof json !== "object" || Array.isArray(json)) {
+          return { ok: false, error: "Bridge-/health liefert kein gültiges JSON-Objekt." };
+        }
+        parsed = json as Record<string, unknown>;
+      } catch {
+        return { ok: false, error: "Bridge-/health liefert kein gültiges JSON." };
+      }
       return {
         ok: parsed.ok !== false,
         mqttConnected: parsed.mqttConnected === true,

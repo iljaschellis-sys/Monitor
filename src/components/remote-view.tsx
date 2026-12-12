@@ -677,7 +677,27 @@ function DoorbellCard({
         setHealth({ ok: false, error: `Bridge antwortet mit Status ${directRes.status}.` });
         return;
       }
-      const parsed = (await directRes.json()) as Record<string, unknown>;
+      const text = (await directRes.text()).trim();
+      if (text.toLowerCase() === "ok") {
+        setHealth({
+          ok: false,
+          error:
+            "Diese URL liefert nur „ok“ (alte Bridge ohne go2rtc). Bitte https://herd-tuya-bridge-1.onrender.com eintragen.",
+        });
+        return;
+      }
+      let parsed: Record<string, unknown>;
+      try {
+        const json = JSON.parse(text) as unknown;
+        if (!json || typeof json !== "object" || Array.isArray(json)) {
+          setHealth({ ok: false, error: "Bridge-/health liefert kein gültiges JSON." });
+          return;
+        }
+        parsed = json as Record<string, unknown>;
+      } catch {
+        setHealth({ ok: false, error: "Bridge-/health liefert kein gültiges JSON." });
+        return;
+      }
       setHealth({
         ok: parsed.ok !== false,
         mqttConnected: parsed.mqttConnected === true,
@@ -743,7 +763,7 @@ function DoorbellCard({
           onClick={() => {
             const cleanUrl = bridgeUrl.trim() ? normalizeDoorbellBridgeUrl(bridgeUrl) : "";
             if (bridgeUrl.trim() && !cleanUrl) {
-              setUrlError("Bitte eine gültige HTTPS-Adresse (z. B. https://herd-tuya-bridge.onrender.com) eingeben.");
+              setUrlError("Bitte eine gültige HTTPS-Adresse (z. B. https://herd-tuya-bridge-1.onrender.com) eingeben.");
               return;
             }
             const cleanStream = normalizeDoorbellStreamName(streamName);

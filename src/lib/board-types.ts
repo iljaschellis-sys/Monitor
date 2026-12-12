@@ -32,7 +32,7 @@ export const DEFAULT_TOOLS: Tools = {
 };
 
 export const DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
-export const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge.onrender.com";
+export const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge-1.onrender.com";
 
 export const DEFAULT_PREFS: BoardPrefs = {
   theme: "auto",

@@ -27,7 +27,7 @@ export type DoorbellBridgeHealth = {
 };
 
 export const DOORBELL_DEFAULT_DURATION_SEC = 35;
-export const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge.onrender.com";
+export const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge-1.onrender.com";
 export const DEFAULT_DOORBELL_STREAM_NAME = "doorbell";
 
 function hasControlChar(value: string): boolean {
