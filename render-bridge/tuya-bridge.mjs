@@ -29,12 +29,18 @@ const TUYA_DEVICE_ID = (process.env.TUYA_DEVICE_ID || "").trim();
 const TUYA_APP_EMAIL = (process.env.TUYA_APP_EMAIL || "").trim();
 const TUYA_APP_PASSWORD = process.env.TUYA_APP_PASSWORD || "";
 const TUYA_APP_HOST = (process.env.TUYA_APP_HOST || "protect-eu.ismartlife.me").trim();
+const TUYA_APP_UID = (process.env.TUYA_APP_UID || "").trim();
 const GO2RTC_RESOLUTION =
   (process.env.GO2RTC_RESOLUTION || "sd").trim().toLowerCase() === "hd" ? "hd" : "sd";
 const GO2RTC_STREAM_NAME =
   (process.env.GO2RTC_STREAM_NAME || "doorbell").trim().replace(/[^A-Za-z0-9_-]/g, "") ||
   "doorbell";
 const GO2RTC_SOURCE = (process.env.GO2RTC_SOURCE || "").trim();
+const GO2RTC_LOG_LEVEL = ["trace", "debug", "info", "warn", "error"].includes(
+  (process.env.GO2RTC_LOG_LEVEL || "").trim().toLowerCase(),
+)
+  ? (process.env.GO2RTC_LOG_LEVEL || "").trim().toLowerCase()
+  : "info";
 
 const BRIDGE_TOKEN = (process.env.BRIDGE_TOKEN || "").trim();
 const DOORBELL_TITLE = (process.env.DOORBELL_TITLE || "Es klingelt an der Haustür").trim();
@@ -64,8 +70,26 @@ function yamlQuote(value) {
   return JSON.stringify(String(value ?? ""));
 }
 
+const REGION_OPENAPI_HOSTS = {
+  eu: "openapi.tuyaeu.com",
+  us: "openapi.tuyaus.com",
+  cn: "openapi.tuyacn.com",
+  in: "openapi.tuyain.com",
+};
+
+function getGo2RtcSourceMode() {
+  if (GO2RTC_SOURCE) return "custom";
+  if (TUYA_APP_UID && TUYA_ACCESS_ID && TUYA_ACCESS_SECRET && TUYA_DEVICE_ID) return "openapi";
+  if (TUYA_DEVICE_ID && TUYA_APP_EMAIL && TUYA_APP_PASSWORD) return "app";
+  return "none";
+}
+
 function buildGo2RtcSource() {
   if (GO2RTC_SOURCE) return GO2RTC_SOURCE;
+  if (TUYA_APP_UID && TUYA_ACCESS_ID && TUYA_ACCESS_SECRET && TUYA_DEVICE_ID) {
+    const openapiHost = REGION_OPENAPI_HOSTS[TUYA_REGION] || REGION_OPENAPI_HOSTS.eu;
+    return `tuya://${openapiHost}?device_id=${encodeURIComponent(TUYA_DEVICE_ID)}&uid=${encodeURIComponent(TUYA_APP_UID)}&client_id=${encodeURIComponent(TUYA_ACCESS_ID)}&client_secret=${encodeURIComponent(TUYA_ACCESS_SECRET)}&resolution=${GO2RTC_RESOLUTION}`;
+  }
   if (!TUYA_DEVICE_ID || !TUYA_APP_EMAIL || !TUYA_APP_PASSWORD) return "";
   return `tuya://${TUYA_APP_HOST}?device_id=${encodeURIComponent(TUYA_DEVICE_ID)}&email=${encodeURIComponent(TUYA_APP_EMAIL)}&password=${encodeURIComponent(TUYA_APP_PASSWORD)}&resolution=${GO2RTC_RESOLUTION}`;
 }
@@ -93,7 +117,7 @@ function writeGo2RtcConfig() {
     '    - urls: ["stun:stun.l.google.com:19302"]',
     "",
     "log:",
-    "  level: info",
+    `  level: ${GO2RTC_LOG_LEVEL}`,
     "",
     streamsBlock,
   ].join("\n");
@@ -198,7 +222,7 @@ function buildDoorbellPayload(req, options = {}) {
       durationSec: DOORBELL_DURATION_SEC,
       ...(hasStream
         ? {
-            embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls`,
+            embedUrl: `${base}/stream.html?src=${src}&mode=mse,hls,webrtc`,
             streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
             mp4Url: `${base}/api/stream.mp4?src=${src}`,
             image: `${base}/api/frame.jpeg?src=${src}&t=${cacheBust}`,
@@ -492,7 +516,7 @@ function mapProxyPath(rawUrl) {
     return `/api/frame.jpeg?src=${src}`;
   }
   if (parsed.pathname === "/player") {
-    return `/stream.html?src=${src}&mode=webrtc,mse,hls`;
+    return `/stream.html?src=${src}&mode=mse,hls,webrtc`;
   }
   return `${parsed.pathname}${parsed.search}`;
 }
@@ -589,6 +613,7 @@ const server = http.createServer(async (req, res) => {
         mqttConnected: state.mqttConnected,
         go2rtcRunning: state.go2rtcRunning,
         go2rtcConfigured: hasGo2RtcConfig(),
+        go2rtcSourceMode: getGo2RtcSourceMode(),
         tuyaConfigured: Boolean(TUYA_ACCESS_ID && TUYA_ACCESS_SECRET && TUYA_DEVICE_ID),
         smeeConfigured: Boolean(SMEE_URL),
         streamName: GO2RTC_STREAM_NAME,
@@ -596,7 +621,7 @@ const server = http.createServer(async (req, res) => {
         lastTriggerReason: state.lastTriggerReason,
         endpoints: base
           ? {
-              player: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls`,
+              player: `${base}/stream.html?src=${src}&mode=mse,hls,webrtc`,
               hls: `${base}/api/stream.m3u8?src=${src}&mp4`,
               mp4: `${base}/api/stream.mp4?src=${src}`,
               snapshot: `${base}/api/frame.jpeg?src=${src}`,
