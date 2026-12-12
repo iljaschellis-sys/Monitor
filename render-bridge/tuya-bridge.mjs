@@ -84,8 +84,13 @@ function writeGo2RtcConfig() {
     `  listen: ${yamlQuote(`${GO2RTC_HOST}:${GO2RTC_PORT}`)}`,
     '  origin: "*"',
     "",
+    "rtsp:",
+    '  listen: ""',
+    "",
     "webrtc:",
-    '  listen: ":8555"',
+    '  listen: ""',
+    "  ice_servers:",
+    '    - urls: ["stun:stun.l.google.com:19302"]',
     "",
     "log:",
     "  level: info",
@@ -497,6 +502,10 @@ const server = http.createServer(async (req, res) => {
     const base = resolvePublicBase(req);
     const src = encodeURIComponent(GO2RTC_STREAM_NAME);
     res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+    if (method === "HEAD") {
+      res.end();
+      return;
+    }
     res.end(
       JSON.stringify({
         ok: true,
