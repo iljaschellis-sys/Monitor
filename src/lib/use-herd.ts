@@ -8,11 +8,9 @@ import {
   getBoardSnapshot,
   pushMonitorFeed,
   saveBoardPatch,
-  triggerDoorbellTest,
 } from "./board.functions";
 import {
   APK_RELEASE_URL,
-  DEFAULT_DOORBELL_BRIDGE_URL,
   DEFAULT_PREFS,
   DEFAULT_SOLIX_URL,
   DEFAULT_TOOLS,
@@ -26,14 +24,6 @@ import {
   type Tools,
   type WeatherNow,
 } from "./board-types";
-import {
-  DOORBELL_DEFAULT_DURATION_SEC,
-  buildDoorbellBridgeMedia,
-  normalizeDoorbellBridgeUrl,
-  normalizeDoorbellStreamName,
-  normalizeIncomingDoorbell,
-  type DoorbellEvent,
-} from "./doorbell";
 import { zonedParts } from "./format";
 import { normalizeIcsUrl, parseIcsEvents } from "./ics";
 import {
@@ -50,7 +40,6 @@ export type BoardPatch = Partial<Board> & {
   look?: Partial<BoardLook>;
   tools?: Partial<Tools>;
   solix?: { jsonUrl?: string };
-  doorbell?: { bridgeUrl?: string; streamName?: string };
   smeeUrl?: string;
 };
 
@@ -60,7 +49,6 @@ export type Herd = {
   solix: SolixNow | null;
   feed: { events: LiveEvent[]; error?: string } | null;
   google: { events: LiveEvent[]; error?: string } | null;
-  doorbell: DoorbellEvent | null;
   feedLink: string;
   error: string | null;
   saveBoard: (patch: BoardPatch) => Promise<void>;
@@ -68,8 +56,6 @@ export type Herd = {
   removeEvent: (id: string) => Promise<void>;
   refreshLive: () => Promise<void>;
   pushFeed: () => Promise<boolean>;
-  testDoorbell: (options?: { live?: boolean; silent?: boolean }) => Promise<boolean>;
-  dismissDoorbell: () => void;
 };
 
 const LOCAL_SNAP_KEY = "herd.board-snap.v1";
@@ -122,10 +108,6 @@ function makeDefaultSnap(code?: string): BoardSnap {
         tools: { ...DEFAULT_TOOLS },
         look: { ...DEFAULT_PREFS.look },
         solix: { jsonUrl: DEFAULT_SOLIX_URL },
-        doorbell: {
-          bridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL,
-          streamName: "doorbell",
-        },
         smeeUrl: createRandomSmeeUrl(),
       },
       createdAt: now,
@@ -151,15 +133,6 @@ function normalizePrefs(raw: unknown): BoardPrefs {
     rawSolix && typeof rawSolix.jsonUrl === "string"
       ? normalizeSolixUrl(rawSolix.jsonUrl)
       : DEFAULT_SOLIX_URL;
-  const rawDoorbell = isRecord(prefs?.doorbell) ? prefs.doorbell : null;
-  const bridgeUrl =
-    rawDoorbell && typeof rawDoorbell.bridgeUrl === "string"
-      ? normalizeDoorbellBridgeUrl(rawDoorbell.bridgeUrl)
-      : DEFAULT_DOORBELL_BRIDGE_URL;
-  const streamName =
-    rawDoorbell && typeof rawDoorbell.streamName === "string"
-      ? normalizeDoorbellStreamName(rawDoorbell.streamName)
-      : "doorbell";
   return {
     ...DEFAULT_PREFS,
     ...prefs,
@@ -173,10 +146,6 @@ function normalizePrefs(raw: unknown): BoardPrefs {
     },
     solix: {
       jsonUrl: solixUrl,
-    },
-    doorbell: {
-      bridgeUrl,
-      streamName,
     },
   };
 }
@@ -424,8 +393,6 @@ function buildDirectFeedPayload(
     lon: board.lon,
     ics: normalizeIcsUrl(board.icsUrl ?? ""),
     solixUrl: normalizeSolixUrl(prefs?.solix?.jsonUrl ?? ""),
-    doorbellBridgeUrl: normalizeDoorbellBridgeUrl(prefs?.doorbell?.bridgeUrl ?? ""),
-    doorbellStream: normalizeDoorbellStreamName(prefs?.doorbell?.streamName),
     apkUrl: APK_RELEASE_URL,
     theme: prefs?.theme ?? "auto",
     tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
@@ -512,39 +479,8 @@ export function useHerd(
 ): Herd {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [doorbell, setDoorbell] = useState<DoorbellEvent | null>(null);
-  const doorbellTimerRef = useRef<number | null>(null);
   const localOnlyRef = useRef(false);
   const listenFeed = options?.listenFeed === true;
-
-  const dismissDoorbell = useCallback(() => {
-    if (doorbellTimerRef.current !== null) {
-      window.clearTimeout(doorbellTimerRef.current);
-      doorbellTimerRef.current = null;
-    }
-    setDoorbell(null);
-  }, []);
-
-  const showDoorbell = useCallback((event: DoorbellEvent) => {
-    if (doorbellTimerRef.current !== null) {
-      window.clearTimeout(doorbellTimerRef.current);
-      doorbellTimerRef.current = null;
-    }
-    setDoorbell(event);
-    const sec = event.durationSec ?? DOORBELL_DEFAULT_DURATION_SEC;
-    doorbellTimerRef.current = window.setTimeout(() => {
-      doorbellTimerRef.current = null;
-      setDoorbell(null);
-    }, sec * 1000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (doorbellTimerRef.current !== null) {
-        window.clearTimeout(doorbellTimerRef.current);
-      }
-    };
-  }, []);
 
   const boardQuery = useQuery({
     queryKey: ["board", code ?? "default"],
@@ -745,22 +681,6 @@ export function useHerd(
           if (!rawBody || !isRecord(rawBody)) return;
           const body = rawBody;
 
-          if (body.doorbell) {
-            const currentSnap =
-              normalizeSnap(
-                queryClient.getQueryData(["board", code ?? "default"]),
-                code,
-              ) ?? readLocalSnap(code);
-            const incomingDoorbell = normalizeIncomingDoorbell(
-              body.doorbell,
-              currentSnap.board.prefs?.doorbell?.bridgeUrl,
-              currentSnap.board.prefs?.doorbell?.streamName,
-            );
-            if (incomingDoorbell && currentSnap.board.prefs?.tools?.doorbell !== false) {
-              showDoorbell(incomingDoorbell);
-            }
-          }
-
           if (body._sender === CLIENT_SENDER_ID) return;
           const hasBoardState =
             "tz" in body ||
@@ -832,17 +752,6 @@ export function useHerd(
                   typeof body.solixUrl === "string"
                     ? { jsonUrl: normalizeSolixUrl(body.solixUrl) }
                     : prev.board.prefs?.solix,
-                doorbell:
-                  typeof body.doorbellBridgeUrl === "string"
-                    ? {
-                        bridgeUrl: normalizeDoorbellBridgeUrl(body.doorbellBridgeUrl),
-                        streamName: normalizeDoorbellStreamName(
-                          typeof body.doorbellStream === "string"
-                            ? body.doorbellStream
-                            : prev.board.prefs?.doorbell?.streamName,
-                        ),
-                      }
-                    : prev.board.prefs?.doorbell,
               }),
             },
             events: incomingManual,
@@ -893,7 +802,7 @@ export function useHerd(
       source?.close();
       if (timer) window.clearTimeout(timer);
     };
-  }, [listenFeed, smeeListenUrl, queryClient, code, showDoorbell]);
+  }, [listenFeed, smeeListenUrl, queryClient, code]);
 
   const saveBoard = useCallback(
     async (patch: BoardPatch) => {
@@ -903,16 +812,6 @@ export function useHerd(
         patch.solix && typeof patch.solix.jsonUrl === "string"
           ? { ...patch.solix, jsonUrl: normalizeSolixUrl(patch.solix.jsonUrl) }
           : patch.solix;
-      const normalizedDoorbellPatch = patch.doorbell
-        ? {
-            ...(patch.doorbell.bridgeUrl !== undefined
-              ? { bridgeUrl: normalizeDoorbellBridgeUrl(patch.doorbell.bridgeUrl) }
-              : {}),
-            ...(patch.doorbell.streamName !== undefined
-              ? { streamName: normalizeDoorbellStreamName(patch.doorbell.streamName) }
-              : {}),
-          }
-        : undefined;
       const applyLocalPatch = (): BoardSnap => {
         const current =
           normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
@@ -942,9 +841,6 @@ export function useHerd(
               ...(normalizedSolixPatch
                 ? { solix: { ...curPrefs.solix, ...normalizedSolixPatch } }
                 : {}),
-              ...(normalizedDoorbellPatch
-                ? { doorbell: { ...curPrefs.doorbell, ...normalizedDoorbellPatch } }
-                : {}),
             }),
           },
         };
@@ -973,7 +869,6 @@ export function useHerd(
             tools: patch.tools as Record<string, boolean> | undefined,
             look: patch.look as Record<string, unknown> | undefined,
             solix: normalizedSolixPatch,
-            doorbell: normalizedDoorbellPatch,
           },
         });
         const updated = res instanceof Response ? null : normalizeSnap(res, code);
@@ -1110,108 +1005,6 @@ export function useHerd(
     void pushFeed();
   }, [queryClient, pushFeed]);
 
-  const testDoorbell = useCallback(
-    async (options?: { live?: boolean; silent?: boolean }): Promise<boolean> => {
-      const currentSnap =
-        normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ??
-        normalizeSnap(snap, code);
-      if (!currentSnap?.board) return false;
-      const currentBoard = currentSnap.board;
-      const bridgeUrl =
-        currentBoard.prefs?.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL;
-      const streamName = normalizeDoorbellStreamName(
-        currentBoard.prefs?.doorbell?.streamName,
-      );
-      const live = options?.live === true;
-      const silent = options?.silent === true || live;
-
-      const buildFallbackEvent = async (): Promise<DoorbellEvent> => {
-        const cleanBridge =
-          bridgeUrl && /^https:\/\//i.test(bridgeUrl) ? bridgeUrl.replace(/\/+$/, "") : "";
-        let videoSupported = true;
-        let note: string | undefined;
-        let snapshotImage: string | undefined;
-        if (cleanBridge) {
-          try {
-            const hRes = await fetch(`${cleanBridge}/health`, {
-              signal: AbortSignal.timeout(2200),
-            });
-            if (hRes.ok) {
-              const parsed = (await hRes.json()) as Record<string, unknown>;
-              if (
-                parsed &&
-                parsed.webrtcSupported === false &&
-                !parsed.allocatedStreamType &&
-                parsed.go2rtcSourceMode !== "custom"
-              ) {
-                videoSupported = false;
-                const model =
-                  typeof parsed.deviceProductName === "string" && parsed.deviceProductName
-                    ? `Modell ${parsed.deviceProductName}`
-                    : "Dieses Klingelmodell";
-                if (parsed.snapshotReady === true) {
-                  snapshotImage = `${cleanBridge}/api/doorbell-pic.jpg?t=${Date.now()}`;
-                  note = `Klingel-Foto aktiv (${model} liefert kein Live-Video über Cloud-API).`;
-                } else {
-                  note = `Klingel-Signal aktiv (${model} überträgt Live-Video nur in der Tuya/SmartLife-App).`;
-                }
-              }
-            }
-          } catch {
-            // default videoSupported=true
-          }
-        }
-        return {
-          id: `${live ? "live" : "test"}-${Date.now()}`,
-          at: new Date().toISOString(),
-          title: live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
-          source: live ? "webhook" : "test",
-          ...(videoSupported
-            ? buildDoorbellBridgeMedia(bridgeUrl, streamName)
-            : snapshotImage
-              ? { image: snapshotImage }
-              : {}),
-          durationSec: DOORBELL_DEFAULT_DURATION_SEC,
-          silent,
-          videoSupported,
-          ...(note ? { note } : {}),
-        };
-      };
-
-      if (!localOnlyRef.current) {
-        try {
-          const res = await triggerDoorbellTest({
-            data: { boardId: currentBoard.id, live, silent },
-          });
-          if (res && !(res instanceof Response) && isRecord(res)) {
-            const ev = normalizeIncomingDoorbell(res.event, bridgeUrl, streamName);
-            if (ev) showDoorbell(ev);
-            if (res.ok === true) return true;
-          }
-        } catch {
-          localOnlyRef.current = true;
-        }
-      }
-
-      const fallbackEvent = await buildFallbackEvent();
-      showDoorbell(fallbackEvent);
-      const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
-      if (!isSafeSmeeUrl(smeeUrl)) return false;
-      try {
-        const posted = await fetch(smeeUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ doorbell: fallbackEvent }),
-          signal: AbortSignal.timeout(6000),
-        });
-        return posted.ok;
-      } catch {
-        return false;
-      }
-    },
-    [queryClient, code, snap, showDoorbell],
-  );
-
   const stablePushFeed = useCallback(() => pushFeed(), [pushFeed]);
 
   const feedLink = board?.prefs?.smeeUrl || "";
@@ -1222,7 +1015,6 @@ export function useHerd(
     solix,
     feed,
     google: null,
-    doorbell,
     feedLink,
     error,
     saveBoard,
@@ -1230,7 +1022,5 @@ export function useHerd(
     removeEvent,
     refreshLive,
     pushFeed: stablePushFeed,
-    testDoorbell,
-    dismissDoorbell,
   };
 }

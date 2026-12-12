@@ -13,7 +13,6 @@ export type Tools = {
   countdown: boolean;
   note: boolean;
   solix: boolean;
-  doorbell: boolean;
 };
 
 export const DEFAULT_TOOLS: Tools = {
@@ -28,11 +27,9 @@ export const DEFAULT_TOOLS: Tools = {
   countdown: true,
   note: true,
   solix: true,
-  doorbell: true,
 };
 
 export const DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
-export const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge-1.onrender.com";
 
 export const DEFAULT_PREFS: BoardPrefs = {
   theme: "auto",
@@ -48,13 +45,9 @@ export const DEFAULT_PREFS: BoardPrefs = {
   solix: {
     jsonUrl: DEFAULT_SOLIX_URL,
   },
-  doorbell: {
-    bridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL,
-    streamName: "doorbell",
-  },
 };
 
-export type BlockId = Exclude<keyof Tools, "doorbell">;
+export type BlockId = keyof Tools;
 export type BlockSize = "xs" | "s" | "m" | "l";
 export type Slots = Record<BlockId, { size: BlockSize }>;
 
@@ -167,10 +160,6 @@ export type BoardPrefs = {
   smeeUrl?: string;
   solix?: {
     jsonUrl?: string;
-  };
-  doorbell?: {
-    bridgeUrl?: string;
-    streamName?: string;
   };
   apk?: {
     url: string;
