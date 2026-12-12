@@ -11,6 +11,8 @@ export type DoorbellEvent = {
   embedUrl?: string;
   durationSec?: number;
   silent?: boolean;
+  videoSupported?: boolean;
+  note?: string;
 };
 
 export type DoorbellBridgeHealth = {
@@ -19,6 +21,11 @@ export type DoorbellBridgeHealth = {
   mqttConnected?: boolean;
   go2rtcRunning?: boolean;
   go2rtcConfigured?: boolean;
+  go2rtcSourceMode?: string | null;
+  webrtcSupported?: boolean | null;
+  deviceProductName?: string | null;
+  allocatedStreamType?: string | null;
+  snapshotReady?: boolean;
   tuyaConfigured?: boolean;
   smeeConfigured?: boolean;
   streamName?: string;
@@ -172,11 +179,22 @@ export function normalizeIncomingDoorbell(
       ? rec.source
       : "tuya";
 
-  const bridgeFallback = buildDoorbellBridgeMedia(fallbackBridgeUrl, fallbackStreamName);
+  const videoSupported = rec.videoSupported !== false;
+  const bridgeFallback = videoSupported
+    ? buildDoorbellBridgeMedia(fallbackBridgeUrl, fallbackStreamName)
+    : {};
   const image = safeDoorbellImageUrl(rec.image) || bridgeFallback.image;
-  const streamUrl = safeDoorbellStreamUrl(rec.streamUrl) || bridgeFallback.streamUrl;
-  const mp4Url = safeDoorbellStreamUrl(rec.mp4Url) || bridgeFallback.mp4Url;
-  const embedUrl = safeDoorbellEmbedUrl(rec.embedUrl) || bridgeFallback.embedUrl;
+  const streamUrl = videoSupported
+    ? safeDoorbellStreamUrl(rec.streamUrl) || bridgeFallback.streamUrl
+    : "";
+  const mp4Url = videoSupported
+    ? safeDoorbellStreamUrl(rec.mp4Url) || bridgeFallback.mp4Url
+    : "";
+  const embedUrl = videoSupported
+    ? safeDoorbellEmbedUrl(rec.embedUrl) || bridgeFallback.embedUrl
+    : "";
+  const note =
+    typeof rec.note === "string" && rec.note.trim() ? rec.note.trim().slice(0, 220) : undefined;
 
   const rawDuration = typeof rec.durationSec === "number" ? rec.durationSec : DOORBELL_DEFAULT_DURATION_SEC;
   const durationSec = Math.max(8, Math.min(120, Math.round(rawDuration)));
@@ -192,5 +210,7 @@ export function normalizeIncomingDoorbell(
     ...(embedUrl ? { embedUrl } : {}),
     durationSec,
     silent: rec.silent === true,
+    videoSupported,
+    ...(note ? { note } : {}),
   };
 }

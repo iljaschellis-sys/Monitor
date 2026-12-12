@@ -1184,6 +1184,9 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
     }
   }, [imageUrl, imgBust]);
 
+  const hasAnyMedia = Boolean(embedUrl || hlsUrl || mp4Url || imageUrl);
+  const isSignalOnly = event.videoSupported === false && !imageUrl;
+
   const modeButtons: { id: DoorbellPlayerMode; label: string; available: boolean }[] = [
     { id: "embed", label: "Live (go2rtc)", available: Boolean(embedUrl) },
     { id: "hls", label: "HLS", available: Boolean(hlsUrl) },
@@ -1194,18 +1197,31 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
   return (
     <>
       <div className="ed-doorbell-media">
-        <div className="ed-doorbell-status-pill">
-          <span className="ed-doorbell-live-dot" />
-          {mode === "embed"
-            ? "go2rtc Live"
-            : mode === "hls"
-              ? "HLS Stream"
-              : mode === "mp4"
-                ? "fMP4 Stream"
-                : "Schnappschuss"}
-        </div>
+        {!isSignalOnly && hasAnyMedia ? (
+          <div className="ed-doorbell-status-pill">
+            <span className="ed-doorbell-live-dot" />
+            {mode === "embed"
+              ? "go2rtc Live"
+              : mode === "hls"
+                ? "HLS Stream"
+                : mode === "mp4"
+                  ? "fMP4 Stream"
+                  : "Klingel-Foto"}
+          </div>
+        ) : null}
 
-        {mode === "embed" && embedUrl ? (
+        {isSignalOnly || !hasAnyMedia ? (
+          <div className="ed-doorbell-standby">
+            <BellRing className="h-[2.4em] w-[2.4em]" />
+            <span>Klingel-Signal empfangen</span>
+            <small>
+              {event.note ??
+                "Dieses Klingelmodell überträgt Live-Video nur in der Tuya/SmartLife-App."}
+            </small>
+          </div>
+        ) : null}
+
+        {!isSignalOnly && mode === "embed" && embedUrl ? (
           <iframe
             key={`${event.id}-embed`}
             src={embedUrl}
@@ -1215,7 +1231,7 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
           />
         ) : null}
 
-        {mode === "hls" && hlsUrl ? (
+        {!isSignalOnly && mode === "hls" && hlsUrl ? (
           streamError ? (
             <div className="ed-doorbell-standby">
               <Video className="h-[2em] w-[2em]" />
@@ -1233,7 +1249,7 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
           )
         ) : null}
 
-        {mode === "mp4" && mp4Url ? (
+        {!isSignalOnly && mode === "mp4" && mp4Url ? (
           <video
             key={`${event.id}-mp4`}
             src={mp4Url}
@@ -1245,7 +1261,7 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
           />
         ) : null}
 
-        {mode === "image" && refreshedImageUrl && !imgError ? (
+        {!isSignalOnly && mode === "image" && refreshedImageUrl && !imgError ? (
           <img
             src={refreshedImageUrl}
             alt={event.title}
@@ -1254,49 +1270,51 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
           />
         ) : null}
 
-        {mode === "image" && (!refreshedImageUrl || imgError) ? (
+        {!isSignalOnly && mode === "image" && imageUrl && imgError ? (
           <div className="ed-doorbell-standby">
             <Camera className="h-[2em] w-[2em]" />
             <span>Kamerabild noch nicht bereit</span>
-            <small>Prüfe in Verbindung → Haustür, ob die Render-Bridge und go2rtc laufen.</small>
+            <small>{event.note ?? "Prüfe in Verbindung → Haustür, ob die Render-Bridge läuft."}</small>
           </div>
         ) : null}
       </div>
 
-      <footer className="ed-doorbell-foot">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {modeButtons
-            .filter((item) => item.available)
-            .map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="ed-doorbell-mode-btn"
-                data-active={mode === item.id ? "true" : "false"}
-                onClick={() => {
-                  setStreamError(null);
-                  setImgError(false);
-                  setMode(item.id);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-        </div>
-        {mode === "image" && imageUrl ? (
-          <button
-            type="button"
-            className="ed-doorbell-mode-btn"
-            onClick={() => {
-              setImgError(false);
-              setImgBust(Date.now());
-            }}
-          >
-            <RefreshCw className="h-[1em] w-[1em]" />
-            Neu laden
-          </button>
-        ) : null}
-      </footer>
+      {modeButtons.some((item) => item.available) || (mode === "image" && imageUrl) ? (
+        <footer className="ed-doorbell-foot">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {modeButtons
+              .filter((item) => item.available)
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="ed-doorbell-mode-btn"
+                  data-active={mode === item.id ? "true" : "false"}
+                  onClick={() => {
+                    setStreamError(null);
+                    setImgError(false);
+                    setMode(item.id);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+          </div>
+          {mode === "image" && imageUrl ? (
+            <button
+              type="button"
+              className="ed-doorbell-mode-btn"
+              onClick={() => {
+                setImgError(false);
+                setImgBust(Date.now());
+              }}
+            >
+              <RefreshCw className="h-[1em] w-[1em]" />
+              Neu laden
+            </button>
+          ) : null}
+        </footer>
+      ) : null}
     </>
   );
 }

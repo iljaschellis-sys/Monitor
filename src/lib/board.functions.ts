@@ -704,6 +704,15 @@ export const checkDoorbellBridge = createServerFn({ method: "GET" })
         mqttConnected: parsed.mqttConnected === true,
         go2rtcRunning: parsed.go2rtcRunning === true,
         go2rtcConfigured: parsed.go2rtcConfigured === true,
+        go2rtcSourceMode:
+          typeof parsed.go2rtcSourceMode === "string" ? parsed.go2rtcSourceMode : null,
+        webrtcSupported:
+          typeof parsed.webrtcSupported === "boolean" ? parsed.webrtcSupported : null,
+        deviceProductName:
+          typeof parsed.deviceProductName === "string" ? parsed.deviceProductName : null,
+        allocatedStreamType:
+          typeof parsed.allocatedStreamType === "string" ? parsed.allocatedStreamType : null,
+        snapshotReady: parsed.snapshotReady === true,
         tuyaConfigured: parsed.tuyaConfigured === true,
         smeeConfigured: parsed.smeeConfigured === true,
         streamName: typeof parsed.streamName === "string" ? parsed.streamName : undefined,
@@ -752,7 +761,50 @@ export const triggerDoorbellTest = createServerFn({ method: "POST" })
     const prefs = board.prefs ?? DEFAULT_PREFS;
     const bridgeUrl = prefs.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL;
     const streamName = normalizeDoorbellStreamName(prefs.doorbell?.streamName);
-    const media = buildDoorbellBridgeMedia(bridgeUrl, streamName);
+    const cleanBridge = normalizeDoorbellBridgeUrl(bridgeUrl);
+    let videoSupported = true;
+    let note: string | undefined;
+    let snapshotImage: string | undefined;
+
+    if (cleanBridge) {
+      try {
+        const { safeFetchPublicText } = await import("./url-safety.server");
+        const healthRes = await safeFetchPublicText(`${cleanBridge}/health`, {
+          httpsOnly: true,
+          timeoutMs: 2200,
+          maxBytes: 32 * 1024,
+        });
+        if (healthRes.ok) {
+          const parsed = JSON.parse(healthRes.text) as Record<string, unknown>;
+          if (
+            parsed &&
+            parsed.webrtcSupported === false &&
+            !parsed.allocatedStreamType &&
+            parsed.go2rtcSourceMode !== "custom"
+          ) {
+            videoSupported = false;
+            const model =
+              typeof parsed.deviceProductName === "string" && parsed.deviceProductName
+                ? `Modell ${parsed.deviceProductName}`
+                : "Dieses Klingelmodell";
+            if (parsed.snapshotReady === true) {
+              snapshotImage = `${cleanBridge}/api/doorbell-pic.jpg?t=${Date.now()}`;
+              note = `Klingel-Foto aktiv (${model} liefert kein Live-Video über Cloud-API).`;
+            } else {
+              note = `Klingel-Signal aktiv (${model} überträgt Live-Video nur in der Tuya/SmartLife-App).`;
+            }
+          }
+        }
+      } catch {
+        // default to videoSupported=true when health probe times out
+      }
+    }
+
+    const media = videoSupported
+      ? buildDoorbellBridgeMedia(bridgeUrl, streamName)
+      : snapshotImage
+        ? { image: snapshotImage }
+        : {};
 
     const event: DoorbellEvent = {
       id: `${data.live ? "live" : "test"}-${Date.now()}`,
@@ -762,6 +814,8 @@ export const triggerDoorbellTest = createServerFn({ method: "POST" })
       ...media,
       durationSec: DOORBELL_DEFAULT_DURATION_SEC,
       silent: data.silent === true || data.live === true,
+      videoSupported,
+      ...(note ? { note } : {}),
     };
 
     try {

@@ -1125,15 +1125,58 @@ export function useHerd(
       const live = options?.live === true;
       const silent = options?.silent === true || live;
 
-      const makeEvent = (): DoorbellEvent => ({
-        id: `${live ? "live" : "test"}-${Date.now()}`,
-        at: new Date().toISOString(),
-        title: live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
-        source: live ? "webhook" : "test",
-        ...buildDoorbellBridgeMedia(bridgeUrl, streamName),
-        durationSec: DOORBELL_DEFAULT_DURATION_SEC,
-        silent,
-      });
+      const buildFallbackEvent = async (): Promise<DoorbellEvent> => {
+        const cleanBridge =
+          bridgeUrl && /^https:\/\//i.test(bridgeUrl) ? bridgeUrl.replace(/\/+$/, "") : "";
+        let videoSupported = true;
+        let note: string | undefined;
+        let snapshotImage: string | undefined;
+        if (cleanBridge) {
+          try {
+            const hRes = await fetch(`${cleanBridge}/health`, {
+              signal: AbortSignal.timeout(2200),
+            });
+            if (hRes.ok) {
+              const parsed = (await hRes.json()) as Record<string, unknown>;
+              if (
+                parsed &&
+                parsed.webrtcSupported === false &&
+                !parsed.allocatedStreamType &&
+                parsed.go2rtcSourceMode !== "custom"
+              ) {
+                videoSupported = false;
+                const model =
+                  typeof parsed.deviceProductName === "string" && parsed.deviceProductName
+                    ? `Modell ${parsed.deviceProductName}`
+                    : "Dieses Klingelmodell";
+                if (parsed.snapshotReady === true) {
+                  snapshotImage = `${cleanBridge}/api/doorbell-pic.jpg?t=${Date.now()}`;
+                  note = `Klingel-Foto aktiv (${model} liefert kein Live-Video über Cloud-API).`;
+                } else {
+                  note = `Klingel-Signal aktiv (${model} überträgt Live-Video nur in der Tuya/SmartLife-App).`;
+                }
+              }
+            }
+          } catch {
+            // default videoSupported=true
+          }
+        }
+        return {
+          id: `${live ? "live" : "test"}-${Date.now()}`,
+          at: new Date().toISOString(),
+          title: live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
+          source: live ? "webhook" : "test",
+          ...(videoSupported
+            ? buildDoorbellBridgeMedia(bridgeUrl, streamName)
+            : snapshotImage
+              ? { image: snapshotImage }
+              : {}),
+          durationSec: DOORBELL_DEFAULT_DURATION_SEC,
+          silent,
+          videoSupported,
+          ...(note ? { note } : {}),
+        };
+      };
 
       if (!localOnlyRef.current) {
         try {
@@ -1150,7 +1193,7 @@ export function useHerd(
         }
       }
 
-      const fallbackEvent = makeEvent();
+      const fallbackEvent = await buildFallbackEvent();
       showDoorbell(fallbackEvent);
       const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
       if (!isSafeSmeeUrl(smeeUrl)) return false;

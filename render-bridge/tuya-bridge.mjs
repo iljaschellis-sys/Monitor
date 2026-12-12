@@ -74,6 +74,10 @@ const state = {
   allocatedExpiresAt: 0,
   lastAllocateAttemptMs: 0,
   lastAllocateError: null,
+  webrtcSupported: null,
+  deviceProductName: null,
+  lastSnapshotJpeg: null,
+  lastSnapshotAt: 0,
 };
 
 function yamlQuote(value) {
@@ -217,11 +221,22 @@ function resolvePublicBase(req) {
   return "";
 }
 
+function isVideoStreamAvailable() {
+  if (!hasGo2RtcConfig()) return false;
+  if (GO2RTC_SOURCE) return true;
+  if (state.allocatedStreamType && state.allocatedExpiresAt > Date.now()) return true;
+  if (state.webrtcSupported === false) return false;
+  return true;
+}
+
 function buildDoorbellPayload(req, options = {}) {
   const base = resolvePublicBase(req);
   const src = encodeURIComponent(GO2RTC_STREAM_NAME);
   const cacheBust = Date.now();
-  const hasStream = hasGo2RtcConfig() && base;
+  const videoOk = isVideoStreamAvailable() && Boolean(base);
+  const hasSnapshot =
+    Boolean(state.lastSnapshotJpeg) && Date.now() - state.lastSnapshotAt < 120_000 && Boolean(base);
+  const productLabel = state.deviceProductName ? `Modell ${state.deviceProductName}` : "Dieses Klingelmodell";
 
   return {
     doorbell: {
@@ -230,14 +245,22 @@ function buildDoorbellPayload(req, options = {}) {
       title: options.title || DOORBELL_TITLE,
       source: options.source || "tuya",
       durationSec: DOORBELL_DURATION_SEC,
-      ...(hasStream
+      videoSupported: videoOk,
+      ...(videoOk
         ? {
             embedUrl: `${base}/stream.html?src=${src}&mode=mse,hls,webrtc`,
             streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
             mp4Url: `${base}/api/stream.mp4?src=${src}`,
-            image: `${base}/api/frame.jpeg?src=${src}&t=${cacheBust}`,
+            image: hasSnapshot
+              ? `${base}/api/doorbell-pic.jpg?t=${cacheBust}`
+              : `${base}/api/frame.jpeg?src=${src}&t=${cacheBust}`,
           }
-        : {}),
+        : {
+            ...(hasSnapshot ? { image: `${base}/api/doorbell-pic.jpg?t=${cacheBust}` } : {}),
+            note: hasSnapshot
+              ? `Klingel-Foto aktiv (${productLabel} liefert kein Live-Video über Cloud-API).`
+              : `Klingel-Signal aktiv (${productLabel} überträgt Live-Video nur in der Tuya/SmartLife-App).`,
+          }),
     },
   };
 }
@@ -380,6 +403,7 @@ async function probeTuyaStreams({ applyToGo2Rtc = false, wake = false } = {}) {
     );
     if (devResp?.success && devResp.result) {
       const r = devResp.result;
+      if (r.product_name) state.deviceProductName = String(r.product_name);
       deviceInfo = {
         online: Boolean(r.online),
         category: r.category || null,
@@ -405,6 +429,11 @@ async function probeTuyaStreams({ applyToGo2Rtc = false, wake = false } = {}) {
       null,
       token,
     );
+    if (rtcResp?.success) {
+      state.webrtcSupported = true;
+    } else if (rtcResp?.code === 115029 || /not support/i.test(String(rtcResp?.msg || ""))) {
+      state.webrtcSupported = false;
+    }
     webrtcCheck = {
       success: Boolean(rtcResp?.success),
       code: rtcResp?.code ?? null,
@@ -610,7 +639,108 @@ function decryptTuyaPayload(rawData, accessSecret, encryptType = "") {
   return { parsed: null, error: lastError };
 }
 
-function handleTuyaMessage(msg) {
+function extractTuyaImageRef(decoded) {
+  if (!decoded || typeof decoded !== "object") return null;
+  const bucket = typeof decoded.bucket === "string" ? decoded.bucket : "";
+  const files = Array.isArray(decoded.files) ? decoded.files : [];
+  if (!bucket || files.length === 0) return null;
+  const first = files[0];
+  if (Array.isArray(first) && typeof first[0] === "string") {
+    return { bucket, filePath: first[0], keyStr: typeof first[1] === "string" ? first[1] : "" };
+  }
+  if (first && typeof first === "object" && typeof first.path === "string") {
+    return { bucket, filePath: first.path, keyStr: typeof first.key === "string" ? first.key : "" };
+  }
+  return null;
+}
+
+function findJpegOffset(buf) {
+  for (let i = 0; i < Math.min(buf.length - 1, 256); i += 1) {
+    if (buf[i] === 0xff && buf[i + 1] === 0xd8) return i;
+  }
+  return -1;
+}
+
+function decryptTuyaMediaBuffer(buf, keyStr) {
+  const directOffset = findJpegOffset(buf);
+  if (directOffset >= 0) return buf.subarray(directOffset);
+  if (!keyStr || buf.length < 32) return null;
+
+  const keyCandidates = [Buffer.from(keyStr, "utf8")];
+  if (/^[0-9a-fA-F]{32}$/.test(keyStr)) {
+    keyCandidates.push(Buffer.from(keyStr, "hex"));
+  }
+
+  const headerOffsets = [64, 24, 20, 16, 0];
+  for (const key of keyCandidates) {
+    if (key.length !== 16 && key.length !== 24 && key.length !== 32) continue;
+    const alg = key.length === 16 ? "aes-128-cbc" : key.length === 24 ? "aes-192-cbc" : "aes-256-cbc";
+    for (const ivOff of [4, 8, 0, 16]) {
+      if (ivOff + 16 >= buf.length) continue;
+      const iv = buf.subarray(ivOff, ivOff + 16);
+      for (const dataOff of headerOffsets) {
+        if (dataOff >= buf.length) continue;
+        try {
+          const decipher = createDecipheriv(alg, key, iv);
+          decipher.setAutoPadding(false);
+          const out = Buffer.concat([decipher.update(buf.subarray(dataOff)), decipher.final()]);
+          const jpegIdx = findJpegOffset(out);
+          if (jpegIdx >= 0) return out.subarray(jpegIdx);
+        } catch {
+          // try next offset
+        }
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchAndDecryptTuyaSnapshot(ref) {
+  if (!ref?.bucket || !ref?.filePath || !TUYA_ACCESS_ID || !TUYA_ACCESS_SECRET || !TUYA_DEVICE_ID) {
+    return false;
+  }
+  try {
+    const token = await getTuyaAccessToken();
+    const q = `/v1.0/devices/${encodeURIComponent(TUYA_DEVICE_ID)}/movement-configs?bucket=${encodeURIComponent(
+      ref.bucket,
+    )}&file_path=${encodeURIComponent(ref.filePath)}`;
+    const resp = await tuyaOpenApiRequest("GET", q, null, token);
+    const url = typeof resp?.result?.url === "string" ? resp.result.url : typeof resp?.result === "string" ? resp.result : "";
+    if (!url || !url.startsWith("https://")) {
+      console.log(`[Bridge] Tuya Snapshot-URL nicht erhalten (code=${resp?.code ?? "-"}, msg=${resp?.msg ?? "-"})`);
+      return false;
+    }
+    const binRes = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!binRes.ok) return false;
+    const raw = Buffer.from(await binRes.arrayBuffer());
+    const jpeg = decryptTuyaMediaBuffer(raw, ref.keyStr);
+    if (!jpeg) {
+      console.log(`[Bridge] Tuya Snapshot geladen (${raw.length} Bytes), aber JPEG-Header nicht erkannt.`);
+      return false;
+    }
+    state.lastSnapshotJpeg = jpeg;
+    state.lastSnapshotAt = Date.now();
+    console.log(`[Bridge] Klingel-Snapshot entschlüsselt (${jpeg.length} Bytes).`);
+    return true;
+  } catch (err) {
+    console.warn("[Bridge] Snapshot-Abruf Fehler:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+async function checkDeviceCapabilitiesAtBoot() {
+  if (!TUYA_ACCESS_ID || !TUYA_ACCESS_SECRET || !TUYA_DEVICE_ID) return;
+  try {
+    const probe = await probeTuyaStreams({ applyToGo2Rtc: false, wake: false });
+    console.log(
+      `[Bridge] Geräte-Check (${probe.device?.productName || TUYA_DEVICE_ID}): online=${probe.device?.online} webrtcSupported=${state.webrtcSupported}`,
+    );
+  } catch (err) {
+    console.warn("[Bridge] Geräte-Check fehlgeschlagen:", err instanceof Error ? err.message : err);
+  }
+}
+
+async function handleTuyaMessage(msg) {
   if (!msg || typeof msg !== "object") return;
   const bizCode = typeof msg.bizCode === "string" ? msg.bizCode : "";
   const bizData = msg.bizData && typeof msg.bizData === "object" ? msg.bizData : {};
@@ -629,20 +759,31 @@ function handleTuyaMessage(msg) {
   }
 
   for (const prop of props) {
-    if (prop?.code === "initiative_message" && typeof prop.value === "string") {
+    if (
+      (prop?.code === "initiative_message" ||
+        prop?.code === "doorbell_pic" ||
+        prop?.code === "movement_detect_pic" ||
+        prop?.code === "alarm_message") &&
+      typeof prop.value === "string"
+    ) {
       try {
         const decoded = JSON.parse(Buffer.from(prop.value, "base64").toString("utf8"));
         const keys = decoded && typeof decoded === "object" ? Object.keys(decoded).join(",") : "-";
-        console.log(`[Bridge] initiative_message erkannt: ${decoded?.cmd || "event"} keys=${keys}`);
-        if (decoded?.cmd === "ipc_doorbell" || decoded?.alarm === true) {
+        console.log(`[Bridge] ${prop.code} erkannt: ${decoded?.cmd || "event"} keys=${keys}`);
+        const imgRef = extractTuyaImageRef(decoded);
+        if (imgRef) {
+          console.log(`[Bridge] Bildreferenz erkannt (bucket=${imgRef.bucket})`);
+          await fetchAndDecryptTuyaSnapshot(imgRef);
+        }
+        if (prop.code === "initiative_message" && (decoded?.cmd === "ipc_doorbell" || decoded?.alarm === true)) {
           state.lastRingPushMs = now;
           state.lastWakePushMs = now;
-          void ensureTuyaStreamAllocated(true);
+          if (state.webrtcSupported !== false) void ensureTuyaStreamAllocated(true);
           void pushSmeeDoorbell("Klingel", { source: "tuya" });
           return;
         }
       } catch {
-        // ignore unparseable initiative_message
+        // ignore non-base64/non-json payload
       }
     }
   }
@@ -654,7 +795,7 @@ function handleTuyaMessage(msg) {
     state.lastRingPushMs = now;
     state.lastWakePushMs = now;
     console.log("[Bridge] Klingel-Ereignis (doorbell_pic/alarm) erkannt -> sende Popup");
-    void ensureTuyaStreamAllocated(true);
+    if (state.webrtcSupported !== false) void ensureTuyaStreamAllocated(true);
     void pushSmeeDoorbell("Klingel", { source: "tuya" });
     return;
   }
@@ -667,7 +808,7 @@ function handleTuyaMessage(msg) {
   if (isWakeEvent && now - state.lastWakePushMs > 12_000 && now - state.lastRingPushMs > 12_000) {
     state.lastWakePushMs = now;
     console.log("[Bridge] Sofort-Aufwachen erkannt -> sende Popup");
-    void ensureTuyaStreamAllocated(true);
+    if (state.webrtcSupported !== false) void ensureTuyaStreamAllocated(true);
     void pushSmeeDoorbell("Popup", { source: "tuya" });
   }
 }
@@ -889,8 +1030,11 @@ const server = http.createServer(async (req, res) => {
         go2rtcRunning: state.go2rtcRunning,
         go2rtcConfigured: hasGo2RtcConfig(),
         go2rtcSourceMode: getGo2RtcSourceMode(),
+        webrtcSupported: state.webrtcSupported,
+        deviceProductName: state.deviceProductName,
         allocatedStreamType: state.allocatedExpiresAt > Date.now() ? state.allocatedStreamType : null,
         lastAllocateError: state.lastAllocateError,
+        snapshotReady: Boolean(state.lastSnapshotJpeg && Date.now() - state.lastSnapshotAt < 120_000),
         tuyaConfigured: Boolean(TUYA_ACCESS_ID && TUYA_ACCESS_SECRET && TUYA_DEVICE_ID),
         smeeConfigured: Boolean(SMEE_URL),
         streamName: GO2RTC_STREAM_NAME,
@@ -906,6 +1050,20 @@ const server = http.createServer(async (req, res) => {
           : null,
       }),
     );
+    return;
+  }
+
+  if (pathname === "/api/doorbell-pic.jpg" && method === "GET") {
+    if (state.lastSnapshotJpeg && Date.now() - state.lastSnapshotAt < 300_000) {
+      res.writeHead(200, {
+        "content-type": "image/jpeg",
+        "cache-control": "no-store",
+      });
+      res.end(state.lastSnapshotJpeg);
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ ok: false, error: "Kein Klingel-Snapshot vorhanden" }));
     return;
   }
 
@@ -934,7 +1092,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ ok: false, error: "Unauthorized" }));
       return;
     }
-    void ensureTuyaStreamAllocated(false);
+    if (state.webrtcSupported !== false) void ensureTuyaStreamAllocated(false);
     const ok = await pushSmeeDoorbell("ManualRing", { source: "tuya" });
     res.writeHead(ok ? 200 : 502, { "content-type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ ok, ...buildDoorbellPayload(req) }));
@@ -943,13 +1101,14 @@ const server = http.createServer(async (req, res) => {
 
   if (isAllowedGo2RtcPath(pathname)) {
     if (
-      pathname === "/stream.html" ||
-      pathname === "/player" ||
-      pathname.startsWith("/api/") ||
-      pathname === "/stream.m3u8" ||
-      pathname === "/stream.mp4" ||
-      pathname === "/snapshot.jpg" ||
-      pathname === "/snapshot.jpeg"
+      state.webrtcSupported !== false &&
+      (pathname === "/stream.html" ||
+        pathname === "/player" ||
+        pathname.startsWith("/api/") ||
+        pathname === "/stream.m3u8" ||
+        pathname === "/stream.mp4" ||
+        pathname === "/snapshot.jpg" ||
+        pathname === "/snapshot.jpeg")
     ) {
       await ensureTuyaStreamAllocated(false);
     }
@@ -968,7 +1127,9 @@ server.on("upgrade", async (req, clientSocket, head) => {
     return;
   }
 
-  await ensureTuyaStreamAllocated(false);
+  if (state.webrtcSupported !== false) {
+    await ensureTuyaStreamAllocated(false);
+  }
 
   const target = net.connect(GO2RTC_PORT, GO2RTC_HOST, () => {
     const rawHeaders = Object.entries(req.headers)
@@ -995,4 +1156,7 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`[Bridge] HTTP/go2rtc Proxy aktiv auf 0.0.0.0:${PORT}`);
   void startGo2RtcSupervisor();
   connectTuyaOpenMQ();
+  setTimeout(() => {
+    void checkDeviceCapabilitiesAtBoot();
+  }, 2500);
 });

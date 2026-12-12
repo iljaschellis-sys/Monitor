@@ -1781,12 +1781,28 @@ function setDoorbellMode(mode) {
   const standbyText = document.getElementById("doorbellStandbyText");
   const statusText = document.getElementById("doorbellStatusText");
 
+  const pill = document.getElementById("doorbellStatusPill");
+  const foot = document.getElementById("doorbellModeRow") ? document.getElementById("doorbellModeRow").parentNode : null;
+
   document.querySelectorAll("[data-db-mode]").forEach(function (btn) {
     const m = btn.getAttribute("data-db-mode");
     const avail = Boolean(activeDoorbellMedia[m]);
     btn.hidden = !avail;
     btn.setAttribute("data-active", m === mode ? "true" : "false");
   });
+
+  if (activeDoorbellMedia.signalOnly && !activeDoorbellMedia.image) {
+    if (pill) pill.hidden = true;
+    if (foot) foot.hidden = true;
+    if (standby && standbyText) {
+      standby.hidden = false;
+      standbyText.textContent = activeDoorbellMedia.note || "Klingel-Signal empfangen (Live-Video nur in der Tuya/SmartLife-App).";
+    }
+    return;
+  }
+
+  if (pill) pill.hidden = false;
+  if (foot) foot.hidden = false;
 
   if (mode === "embed" && activeDoorbellMedia.embed) {
     if (statusText) statusText.textContent = "go2rtc Live";
@@ -1813,7 +1829,7 @@ function setDoorbellMode(mode) {
   }
 
   if (mode === "image" && activeDoorbellMedia.image) {
-    if (statusText) statusText.textContent = "Schnappschuss";
+    if (statusText) statusText.textContent = "Klingel-Foto";
     const loadSnap = function () {
       try {
         const u = new URL(activeDoorbellMedia.image);
@@ -1827,7 +1843,7 @@ function setDoorbellMode(mode) {
       img.hidden = true;
       if (standby && standbyText) {
         standby.hidden = false;
-        standbyText.textContent = "Kamerabild noch nicht bereit (go2rtc / Bridge prüfen).";
+        standbyText.textContent = activeDoorbellMedia.note || "Kamerabild noch nicht bereit (go2rtc / Bridge prüfen).";
       }
     };
     img.onload = function () {
@@ -1841,7 +1857,7 @@ function setDoorbellMode(mode) {
 
   if (standby && standbyText) {
     standby.hidden = false;
-    standbyText.textContent = "Kein Stream konfiguriert.";
+    standbyText.textContent = activeDoorbellMedia.note || "Klingel-Signal empfangen.";
   }
 }
 
@@ -1863,11 +1879,15 @@ function applyDoorbell(raw) {
 
   const base = state.doorbellBridgeUrl || DEFAULT_DOORBELL_BRIDGE_URL;
   const src = encodeURIComponent(state.doorbellStream || "doorbell");
+  const videoOk = raw.videoSupported !== false;
+  const note = typeof raw.note === "string" && raw.note.trim() ? raw.note.trim() : "";
   const media = {
-    embed: safeHttpsDoorbellUrl(raw.embedUrl) || (base ? base + "/stream.html?src=" + src + "&mode=mse,hls,webrtc" : ""),
-    hls: safeHttpsDoorbellUrl(raw.streamUrl) || (base ? base + "/api/stream.m3u8?src=" + src + "&mp4" : ""),
-    mp4: safeHttpsDoorbellUrl(raw.mp4Url) || (base ? base + "/api/stream.mp4?src=" + src : ""),
-    image: safeHttpsDoorbellUrl(raw.image) || (base ? base + "/api/frame.jpeg?src=" + src + "&t=" + Date.now() : "")
+    embed: videoOk ? (safeHttpsDoorbellUrl(raw.embedUrl) || (base ? base + "/stream.html?src=" + src + "&mode=mse,hls,webrtc" : "")) : "",
+    hls: videoOk ? (safeHttpsDoorbellUrl(raw.streamUrl) || (base ? base + "/api/stream.m3u8?src=" + src + "&mp4" : "")) : "",
+    mp4: videoOk ? (safeHttpsDoorbellUrl(raw.mp4Url) || (base ? base + "/api/stream.mp4?src=" + src : "")) : "",
+    image: safeHttpsDoorbellUrl(raw.image) || (videoOk && base ? base + "/api/frame.jpeg?src=" + src + "&t=" + Date.now() : ""),
+    signalOnly: !videoOk,
+    note: note
   };
   activeDoorbellMedia = media;
 

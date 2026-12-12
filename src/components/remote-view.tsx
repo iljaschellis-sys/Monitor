@@ -703,6 +703,15 @@ function DoorbellCard({
         mqttConnected: parsed.mqttConnected === true,
         go2rtcRunning: parsed.go2rtcRunning === true,
         go2rtcConfigured: parsed.go2rtcConfigured === true,
+        go2rtcSourceMode:
+          typeof parsed.go2rtcSourceMode === "string" ? parsed.go2rtcSourceMode : null,
+        webrtcSupported:
+          typeof parsed.webrtcSupported === "boolean" ? parsed.webrtcSupported : null,
+        deviceProductName:
+          typeof parsed.deviceProductName === "string" ? parsed.deviceProductName : null,
+        allocatedStreamType:
+          typeof parsed.allocatedStreamType === "string" ? parsed.allocatedStreamType : null,
+        snapshotReady: parsed.snapshotReady === true,
         tuyaConfigured: parsed.tuyaConfigured === true,
         smeeConfigured: parsed.smeeConfigured === true,
         streamName: typeof parsed.streamName === "string" ? parsed.streamName : undefined,
@@ -823,6 +832,12 @@ function DoorbellCard({
               {health.go2rtcConfigured === false ? (
                 <p className="text-alert">
                   Auf Render fehlen noch TUYA_APP_EMAIL / TUYA_APP_PASSWORD / TUYA_DEVICE_ID für go2rtc.
+                </p>
+              ) : null}
+              {health.webrtcSupported === false && !health.allocatedStreamType ? (
+                <p className="text-ink">
+                  Kamera ({health.deviceProductName || "Tuya"}) unterstützt kein Cloud-WebRTC/RTSP –{" "}
+                  <strong>Klingelsignal &amp; Popup funktionieren</strong>, Live-Video bleibt in der Tuya/SmartLife-App.
                 </p>
               ) : null}
               {health.smeeConfigured === false ? (
