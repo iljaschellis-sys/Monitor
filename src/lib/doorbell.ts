@@ -141,7 +141,7 @@ export function buildDoorbellBridgeMedia(
   if (!base) return {};
   const src = encodeURIComponent(normalizeDoorbellStreamName(streamNameRaw));
   return {
-    embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`,
+    embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls`,
     streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
     mp4Url: `${base}/api/stream.mp4?src=${src}`,
     image: `${base}/api/frame.jpeg?src=${src}&t=${Date.now()}`,

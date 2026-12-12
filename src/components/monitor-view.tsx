@@ -1173,14 +1173,6 @@ function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
     return undefined;
   }, [mode, hlsUrl]);
 
-  useEffect(() => {
-    if (mode !== "image" || !imageUrl) return;
-    const timer = window.setInterval(() => {
-      setImgBust(Date.now());
-    }, 3500);
-    return () => window.clearInterval(timer);
-  }, [mode, imageUrl]);
-
   const refreshedImageUrl = useMemo(() => {
     if (!imageUrl) return "";
     try {

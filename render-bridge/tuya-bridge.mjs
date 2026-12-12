@@ -198,7 +198,7 @@ function buildDoorbellPayload(req, options = {}) {
       durationSec: DOORBELL_DURATION_SEC,
       ...(hasStream
         ? {
-            embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`,
+            embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls`,
             streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
             mp4Url: `${base}/api/stream.mp4?src=${src}`,
             image: `${base}/api/frame.jpeg?src=${src}&t=${cacheBust}`,
@@ -208,18 +208,9 @@ function buildDoorbellPayload(req, options = {}) {
   };
 }
 
-function warmGo2RtcStream() {
-  if (!state.go2rtcRunning || !hasGo2RtcConfig()) return;
-  const src = encodeURIComponent(GO2RTC_STREAM_NAME);
-  void fetch(`http://${GO2RTC_HOST}:${GO2RTC_PORT}/api/frame.jpeg?src=${src}`, {
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => {});
-}
-
 async function pushSmeeDoorbell(reason, options = {}) {
   state.lastDoorbellAt = new Date().toISOString();
   state.lastTriggerReason = reason;
-  warmGo2RtcStream();
 
   if (!/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(SMEE_URL)) {
     console.warn(`[Bridge] Keine gültige SMEE_URL konfiguriert – überspringe Push (${reason}).`);
@@ -246,6 +237,16 @@ function md5Hex(input) {
   return createHash("md5").update(input, "utf8").digest("hex");
 }
 
+function trimTrailingControlChars(value) {
+  let end = value.length;
+  while (end > 0) {
+    const code = value.charCodeAt(end - 1);
+    if (code > 0x1f && code !== 0x7f) break;
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 function decryptAesGcm(rawBytes, key) {
   if (rawBytes.length <= 28) return null;
   const nonce = rawBytes.subarray(0, 12);
@@ -254,7 +255,7 @@ function decryptAesGcm(rawBytes, key) {
   const decipher = createDecipheriv("aes-128-gcm", key, nonce);
   decipher.setAuthTag(authTag);
   const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
-  return JSON.parse(decrypted.replace(/[\r\n\f\x00]+$/g, ""));
+  return JSON.parse(trimTrailingControlChars(decrypted));
 }
 
 function decryptAesEcb(rawBytes, key) {
@@ -262,10 +263,8 @@ function decryptAesEcb(rawBytes, key) {
     try {
       const decipher = createDecipheriv("aes-128-ecb", key, null);
       decipher.setAutoPadding(autoPad);
-      const decrypted = Buffer.concat([decipher.update(rawBytes), decipher.final()])
-        .toString("utf8")
-        .replace(/[\x00-\x1f]+$/g, "");
-      return JSON.parse(decrypted);
+      const decrypted = Buffer.concat([decipher.update(rawBytes), decipher.final()]).toString("utf8");
+      return JSON.parse(trimTrailingControlChars(decrypted));
     } catch {
       // try next padding mode
     }
@@ -493,7 +492,7 @@ function mapProxyPath(rawUrl) {
     return `/api/frame.jpeg?src=${src}`;
   }
   if (parsed.pathname === "/player") {
-    return `/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`;
+    return `/stream.html?src=${src}&mode=webrtc,mse,hls`;
   }
   return `${parsed.pathname}${parsed.search}`;
 }
@@ -597,7 +596,7 @@ const server = http.createServer(async (req, res) => {
         lastTriggerReason: state.lastTriggerReason,
         endpoints: base
           ? {
-              player: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`,
+              player: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls`,
               hls: `${base}/api/stream.m3u8?src=${src}&mp4`,
               mp4: `${base}/api/stream.mp4?src=${src}`,
               snapshot: `${base}/api/frame.jpeg?src=${src}`,
