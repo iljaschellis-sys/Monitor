@@ -246,29 +246,74 @@ function md5Hex(input) {
   return createHash("md5").update(input, "utf8").digest("hex");
 }
 
-function decryptTuyaPayload(rawData, accessSecret) {
-  if (!rawData || typeof rawData !== "string") return null;
-  // Sometimes payload arrives as plain base64 JSON, otherwise AES-128-ECB(base64)
+function decryptAesGcm(rawBytes, key) {
+  if (rawBytes.length <= 28) return null;
+  const nonce = rawBytes.subarray(0, 12);
+  const ciphertext = rawBytes.subarray(12, rawBytes.length - 16);
+  const authTag = rawBytes.subarray(rawBytes.length - 16);
+  const decipher = createDecipheriv("aes-128-gcm", key, nonce);
+  decipher.setAuthTag(authTag);
+  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  return JSON.parse(decrypted.replace(/[\r\n\f\x00]+$/g, ""));
+}
+
+function decryptAesEcb(rawBytes, key) {
+  for (const autoPad of [true, false]) {
+    try {
+      const decipher = createDecipheriv("aes-128-ecb", key, null);
+      decipher.setAutoPadding(autoPad);
+      const decrypted = Buffer.concat([decipher.update(rawBytes), decipher.final()])
+        .toString("utf8")
+        .replace(/[\x00-\x1f]+$/g, "");
+      return JSON.parse(decrypted);
+    } catch {
+      // try next padding mode
+    }
+  }
+  return null;
+}
+
+function decryptTuyaPayload(rawData, accessSecret, encryptType = "") {
+  if (!rawData || typeof rawData !== "string") return { parsed: null, error: "empty payload" };
   try {
     const plain = Buffer.from(rawData, "base64").toString("utf8");
     if (plain.trim().startsWith("{")) {
-      return JSON.parse(plain);
+      return { parsed: JSON.parse(plain), error: null };
     }
   } catch {
     // try AES decryption below
   }
-  try {
-    const key = Buffer.from(accessSecret.slice(8, 24), "utf8");
-    const decipher = createDecipheriv("aes-128-ecb", key, null);
-    decipher.setAutoPadding(true);
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(rawData, "base64")),
-      decipher.final(),
-    ]).toString("utf8");
-    return JSON.parse(decrypted);
-  } catch {
-    return null;
+
+  const secretSegment =
+    accessSecret.length >= 24 ? accessSecret.slice(8, 24) : accessSecret.slice(0, 16);
+  const key = Buffer.from(secretSegment, "utf8");
+  if (key.length !== 16) {
+    return { parsed: null, error: `invalid AES key length (${key.length})` };
   }
+
+  const candidates = [Buffer.from(rawData, "base64")];
+  if (/^[0-9a-fA-F]+$/.test(rawData) && rawData.length % 2 === 0) {
+    candidates.push(Buffer.from(rawData, "hex"));
+  }
+
+  const normalizedType = String(encryptType || "").toLowerCase();
+  const tryGcmFirst = normalizedType.includes("gcm");
+  let lastError = "unknown";
+
+  for (const rawBytes of candidates) {
+    const order = tryGcmFirst ? ["gcm", "ecb"] : ["ecb", "gcm"];
+    for (const algo of order) {
+      try {
+        const parsed =
+          algo === "gcm" ? decryptAesGcm(rawBytes, key) : decryptAesEcb(rawBytes, key);
+        if (parsed) return { parsed, error: null };
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
+  return { parsed: null, error: lastError };
 }
 
 function handleTuyaMessage(msg) {
@@ -378,11 +423,17 @@ function connectTuyaOpenMQ() {
             wrapper = null;
           }
           if (wrapper && typeof wrapper.data === "string") {
-            const decrypted = decryptTuyaPayload(wrapper.data, TUYA_ACCESS_SECRET);
+            const { parsed: decrypted, error: decErr } = decryptTuyaPayload(
+              wrapper.data,
+              TUYA_ACCESS_SECRET,
+              wrapper.encryptType,
+            );
             if (decrypted) {
               handleTuyaMessage(decrypted);
             } else {
-              console.warn("[Bridge] Tuya-Payload konnte nicht entschlüsselt werden (TUYA_ACCESS_SECRET prüfen).");
+              console.warn(
+                `[Bridge] Tuya-Payload konnte nicht entschlüsselt werden (encryptType=${wrapper.encryptType || "-"}, len=${wrapper.data.length}, err=${decErr}).`,
+              );
             }
           } else if (wrapper && typeof wrapper === "object") {
             handleTuyaMessage(wrapper);
