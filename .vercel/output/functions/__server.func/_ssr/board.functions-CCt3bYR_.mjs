@@ -1,7 +1,7 @@
-import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
 import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
-import { d as normalizeSolixUrl, i as DEFAULT_TOOLS, l as manualToLive, n as DEFAULT_PREFS, p as parseSolixPayload, u as mergeAgenda } from "./solix-DYzlyzkj.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/board.functions-gqEB9I9t.js
+import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
+import { a as DEFAULT_PREFS, b as parseSolixPayload, g as normalizeDoorbellStreamName, h as normalizeDoorbellBridgeUrl, l as buildDoorbellBridgeMedia, m as mergeAgenda, p as manualToLive, s as DEFAULT_TOOLS, v as normalizeSolixUrl } from "./solix-D53wDJYY.mjs";
+// node_modules/.nitro/vite/services/ssr/assets/board.functions-CCt3bYR_.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -28,7 +28,8 @@ var TOOLS_SCHEMA = object({
 	nextUp: boolean().optional(),
 	countdown: boolean().optional(),
 	note: boolean().optional(),
-	solix: boolean().optional()
+	solix: boolean().optional(),
+	doorbell: boolean().optional()
 }).strict();
 var LOOK_SCHEMA = object({
 	monitor: _enum([
@@ -100,7 +101,7 @@ var getBoardSnapshot_createServerFn_handler = createServerRpc({
 }, (opts) => getBoardSnapshot.__executeServer(opts));
 var getBoardSnapshot = createServerFn({ method: "GET" }).validator(object({ code: string().max(32).optional() })).handler(getBoardSnapshot_createServerFn_handler, async ({ data }) => {
 	const { query } = await import("./db-BErQChDJ.mjs");
-	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-C63c_X2D.mjs");
+	const { ensureBoardSmeeUrl, ensureDefaultBoard, rowToBoard, rowToEvent } = await import("./board.server-CfjWmdxo.mjs");
 	let row;
 	if (data.code) {
 		const res = await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE upper(code) = upper($1) LIMIT 1", [data.code]);
@@ -133,12 +134,16 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	]).optional(),
 	tools: TOOLS_SCHEMA.optional(),
 	look: LOOK_SCHEMA.optional(),
-	solix: object({ jsonUrl: string().max(2048).optional() }).strict().optional()
+	solix: object({ jsonUrl: string().max(2048).optional() }).strict().optional(),
+	doorbell: object({
+		bridgeUrl: string().max(2048).optional(),
+		streamName: string().max(64).optional()
+	}).strict().optional()
 })).handler(saveBoardPatch_createServerFn_handler, async ({ data }) => {
 	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-BErQChDJ.mjs");
-	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-C63c_X2D.mjs");
+	const { isValidTimeZone, parsePrefs, rowToBoard, rowToEvent, validateSafePhotoUrl } = await import("./board.server-CfjWmdxo.mjs");
 	const { assertSafePublicUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
 	if (!row) throw new Error("Board nicht gefunden.");
@@ -171,6 +176,18 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 		prefs.solix = {
 			...prefs.solix,
 			jsonUrl
+		};
+	}
+	if (data.doorbell) {
+		let bridgeUrl = prefs.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge.onrender.com";
+		if (data.doorbell.bridgeUrl !== void 0) {
+			const trimmed = normalizeDoorbellBridgeUrl(data.doorbell.bridgeUrl);
+			bridgeUrl = trimmed ? (await assertSafePublicUrl(trimmed, { httpsOnly: true })).replace(/\/+$/, "") : "";
+		}
+		const streamName = data.doorbell.streamName !== void 0 ? normalizeDoorbellStreamName(data.doorbell.streamName) : normalizeDoorbellStreamName(prefs.doorbell?.streamName);
+		prefs.doorbell = {
+			bridgeUrl,
+			streamName
 		};
 	}
 	await query("UPDATE boards SET name = $1, city = $2, lat = $3, lon = $4, tz = $5, ics_url = $6, prefs_json = $7 WHERE id = $8", [
@@ -284,7 +301,7 @@ var fetchLiveStatus = createServerFn({ method: "GET" }).validator(object({
 	icsUrl: string().max(2048),
 	solixUrl: string().max(2048)
 })).handler(fetchLiveStatus_createServerFn_handler, async ({ data }) => {
-	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-C63c_X2D.mjs");
+	const { isValidTimeZone, parseIcsEvents } = await import("./board.server-CfjWmdxo.mjs");
 	const { safeFetchPublicText } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const safeTz = isValidTimeZone(data.tz) ? data.tz : "Europe/Berlin";
 	let weather = null;
@@ -408,8 +425,8 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
 	const { query } = await import("./db-BErQChDJ.mjs");
-	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-C63c_X2D.mjs");
-	const { buildPermanentApkUrl } = await import("./apk-link.functions-Bh-BtZ_9.mjs");
+	const { ensureBoardSmeeUrl, rowToBoard, rowToEvent } = await import("./board.server-CfjWmdxo.mjs");
+	const { buildPermanentApkUrl } = await import("./apk-link.functions-tKZkVwd4.mjs");
 	const { resolveRequestOrigin } = await import("./apk-origin.server-Bve6vwr3.mjs");
 	const { assertSafeSmeeUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
 	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
@@ -447,6 +464,8 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		lon: board.lon,
 		ics: board.icsUrl,
 		solixUrl: prefs?.solix?.jsonUrl ?? "",
+		doorbellBridgeUrl: prefs?.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge.onrender.com",
+		doorbellStream: normalizeDoorbellStreamName(prefs?.doorbell?.streamName),
 		apkUrl,
 		theme: prefs?.theme ?? "auto",
 		tools: {
@@ -496,14 +515,46 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		};
 	}
 });
-var getTuyaStatus_createServerFn_handler = createServerRpc({
-	id: "7546d81aaba596bdb9c434cf946336a0a2c16a9891f2655450e7505cd8c01249",
-	name: "getTuyaStatus",
+var checkDoorbellBridge_createServerFn_handler = createServerRpc({
+	id: "5fb6a5aa49a07db4312b67b2062f21338058971d366de4fc3221a9065c8c3bc0",
+	name: "checkDoorbellBridge",
 	filename: "src/lib/board.functions.ts"
-}, (opts) => getTuyaStatus.__executeServer(opts));
-var getTuyaStatus = createServerFn({ method: "GET" }).handler(getTuyaStatus_createServerFn_handler, async () => {
-	const { getTuyaBridgeStatus } = await import("./tuya.server-CCgfEd0M.mjs");
-	return getTuyaBridgeStatus();
+}, (opts) => checkDoorbellBridge.__executeServer(opts));
+var checkDoorbellBridge = createServerFn({ method: "GET" }).validator(object({ bridgeUrl: string().max(2048) })).handler(checkDoorbellBridge_createServerFn_handler, async ({ data }) => {
+	const clean = normalizeDoorbellBridgeUrl(data.bridgeUrl);
+	if (!clean) return {
+		ok: false,
+		error: "Bitte eine gültige HTTPS-Bridge-URL eingeben."
+	};
+	try {
+		const { safeFetchPublicText } = await import("./url-safety.server-vSdBG1fm.mjs");
+		const fetched = await safeFetchPublicText(`${clean}/health`, {
+			httpsOnly: true,
+			timeoutMs: 9e3,
+			maxBytes: 65536
+		});
+		if (!fetched.ok) return {
+			ok: false,
+			error: `Bridge antwortet mit Status ${fetched.status}.`
+		};
+		const parsed = JSON.parse(fetched.text);
+		return {
+			ok: parsed.ok !== false,
+			mqttConnected: parsed.mqttConnected === true,
+			go2rtcRunning: parsed.go2rtcRunning === true,
+			go2rtcConfigured: parsed.go2rtcConfigured === true,
+			tuyaConfigured: parsed.tuyaConfigured === true,
+			smeeConfigured: parsed.smeeConfigured === true,
+			streamName: typeof parsed.streamName === "string" ? parsed.streamName : void 0,
+			lastDoorbellAt: typeof parsed.lastDoorbellAt === "string" ? parsed.lastDoorbellAt : null,
+			lastTriggerReason: typeof parsed.lastTriggerReason === "string" ? parsed.lastTriggerReason : null
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error && err.message ? err.message : "Render-Bridge nicht erreichbar (evtl. im Standby)."
+		};
+	}
 });
 var triggerDoorbellTest_createServerFn_handler = createServerRpc({
 	id: "266b6cbd524976867383f72e9f8b3ca899a8e66876b5691f93b1c5234a0e1630",
@@ -511,19 +562,50 @@ var triggerDoorbellTest_createServerFn_handler = createServerRpc({
 	filename: "src/lib/board.functions.ts"
 }, (opts) => triggerDoorbellTest.__executeServer(opts));
 var triggerDoorbellTest = createServerFn({ method: "POST" }).validator(object({
-	boardId: string().min(8).max(80).optional(),
-	boardCode: string().min(2).max(32).optional(),
-	title: string().trim().min(1).max(140).optional()
+	boardId: string().min(8).max(80),
+	live: boolean().optional(),
+	silent: boolean().optional()
 })).handler(triggerDoorbellTest_createServerFn_handler, async ({ data }) => {
 	const { assertSameSiteRequest } = await import("./isolation.server-DAzzJKMf.mjs");
 	assertSameSiteRequest();
-	const { pushDoorbellToBoard } = await import("./tuya.server-CCgfEd0M.mjs");
-	return pushDoorbellToBoard({
-		boardId: data.boardId,
-		boardCode: data.boardCode,
-		title: data.title ?? "Klingel-Test (Haustür)",
-		source: "test",
-		durationSec: 25
-	});
+	const { query } = await import("./db-BErQChDJ.mjs");
+	const { ensureBoardSmeeUrl, rowToBoard } = await import("./board.server-CfjWmdxo.mjs");
+	const { assertSafeSmeeUrl } = await import("./url-safety.server-vSdBG1fm.mjs");
+	const row = (await query("SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1", [data.boardId])).rows[0];
+	if (!row) return {
+		ok: false,
+		event: null
+	};
+	const prefs = rowToBoard(await ensureBoardSmeeUrl(row)).prefs ?? DEFAULT_PREFS;
+	const bridgeUrl = prefs.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge.onrender.com";
+	const streamName = normalizeDoorbellStreamName(prefs.doorbell?.streamName);
+	const media = buildDoorbellBridgeMedia(bridgeUrl, streamName);
+	const event = {
+		id: `${data.live ? "live" : "test"}-${Date.now()}`,
+		at: (/* @__PURE__ */ new Date()).toISOString(),
+		title: data.live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
+		source: data.live ? "webhook" : "test",
+		...media,
+		durationSec: 35,
+		silent: data.silent === true || data.live === true
+	};
+	try {
+		const smeeUrl = assertSafeSmeeUrl(prefs.smeeUrl ?? "");
+		return {
+			ok: (await fetch(smeeUrl, {
+				method: "POST",
+				redirect: "error",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ doorbell: event }),
+				signal: AbortSignal.timeout(5e3)
+			})).ok,
+			event
+		};
+	} catch {
+		return {
+			ok: false,
+			event
+		};
+	}
 });
-export { createBoardEvent_createServerFn_handler, deleteBoardEvent_createServerFn_handler, fetchCities_createServerFn_handler, fetchLiveStatus_createServerFn_handler, getBoardSnapshot_createServerFn_handler, getTuyaStatus_createServerFn_handler, pushMonitorFeed_createServerFn_handler, saveBoardPatch_createServerFn_handler, triggerDoorbellTest_createServerFn_handler };
+export { checkDoorbellBridge_createServerFn_handler, createBoardEvent_createServerFn_handler, deleteBoardEvent_createServerFn_handler, fetchCities_createServerFn_handler, fetchLiveStatus_createServerFn_handler, getBoardSnapshot_createServerFn_handler, pushMonitorFeed_createServerFn_handler, saveBoardPatch_createServerFn_handler, triggerDoorbellTest_createServerFn_handler };

@@ -1,9 +1,17 @@
 import {
+  BellRing,
   CalendarDays,
+  Camera,
   Clock3,
   CloudSun,
+  RefreshCw,
   SunMedium,
+  Video,
+  Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
+import Hls from "hls.js";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
@@ -34,6 +42,13 @@ import {
   normalizeVariation,
 } from "@/lib/look";
 import type { Herd } from "@/lib/use-herd";
+import {
+  DOORBELL_DEFAULT_DURATION_SEC,
+  safeDoorbellEmbedUrl,
+  safeDoorbellImageUrl,
+  safeDoorbellStreamUrl,
+  type DoorbellEvent,
+} from "@/lib/doorbell";
 import { WeatherMark } from "@/components/weather-mark";
 import { SilkAwake } from "@/components/silk-awake";
 import { SolixViz } from "@/components/solix-viz";
@@ -308,6 +323,14 @@ export function MonitorView({
             ) : null}
           </div>
         </div>
+        {tools.doorbell !== false && herd.doorbell ? (
+          <DoorbellOverlay
+            event={herd.doorbell}
+            tz={tz}
+            onDismiss={herd.dismissDoorbell}
+            embedded={embedded}
+          />
+        ) : null}
       </div>
     );
   }
@@ -421,6 +444,14 @@ export function MonitorView({
             ) : null}
           </aside>
         </div>
+        {tools.doorbell !== false && herd.doorbell ? (
+          <DoorbellOverlay
+            event={herd.doorbell}
+            tz={tz}
+            onDismiss={herd.dismissDoorbell}
+            embedded={embedded}
+          />
+        ) : null}
       </div>
     );
   }
@@ -516,6 +547,14 @@ export function MonitorView({
           </section>
         ) : null}
       </div>
+      {tools.doorbell !== false && herd.doorbell ? (
+        <DoorbellOverlay
+          event={herd.doorbell}
+          tz={tz}
+          onDismiss={herd.dismissDoorbell}
+          embedded={embedded}
+        />
+      ) : null}
     </div>
   );
 }
@@ -947,3 +986,326 @@ function clockOf(event: LiveEvent, timeZone: string, hour12: boolean): string {
   }
   return `${pad2(hour)}:${pad2(parts.minute)}${suffix}`;
 }
+
+type DoorbellPlayerMode = "embed" | "hls" | "mp4" | "image";
+
+function playDoorbellChime() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.58);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 1500);
+  } catch {
+    // ignore autoplay restriction errors
+  }
+}
+
+function DoorbellOverlay({
+  event,
+  tz,
+  onDismiss,
+  embedded,
+}: {
+  event: DoorbellEvent;
+  tz: string;
+  onDismiss: () => void;
+  embedded?: boolean;
+}) {
+  const [muted, setMuted] = useState(Boolean(event.silent));
+
+  useEffect(() => {
+    setMuted(Boolean(event.silent));
+    if (!event.silent && !embedded) {
+      playDoorbellChime();
+    }
+  }, [event.id, event.silent, embedded]);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        onDismiss();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onDismiss]);
+
+  const eventDate = new Date(event.at);
+  const parts = Number.isNaN(eventDate.getTime())
+    ? zonedParts(tz, new Date())
+    : zonedParts(tz, eventDate);
+  const timeLabel = `${pad2(parts.hour)}:${pad2(parts.minute)} Uhr`;
+  const durationSec = event.durationSec ?? DOORBELL_DEFAULT_DURATION_SEC;
+
+  return (
+    <div className="ed-doorbell-overlay" role="dialog" aria-modal="true" aria-label={event.title}>
+      <div className="ed-doorbell-card">
+        <header className="ed-doorbell-head">
+          <div className="ed-doorbell-badge">
+            <span className={cn("ed-doorbell-icon-wrap", !event.silent && "ed-doorbell-ringing")}>
+              <BellRing className="h-[1.15em] w-[1.15em]" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="ed-doorbell-title truncate">{event.title}</h2>
+              <p className="ed-doorbell-sub">
+                {timeLabel} · {event.source === "test" ? "Test" : event.source === "webhook" ? "Live-Ansicht" : "Tuya Klingel"}
+              </p>
+            </div>
+          </div>
+
+          <div className="ed-doorbell-actions">
+            <button
+              type="button"
+              className="ed-doorbell-mode-btn"
+              aria-label={muted ? "Ton an" : "Ton aus"}
+              onClick={() => setMuted((prev) => !prev)}
+            >
+              {muted ? <VolumeX className="h-[1.1em] w-[1.1em]" /> : <Volume2 className="h-[1.1em] w-[1.1em]" />}
+            </button>
+            <button
+              type="button"
+              className="ed-doorbell-dismiss"
+              onClick={onDismiss}
+            >
+              <X className="h-[1.05em] w-[1.05em]" />
+              Schließen
+            </button>
+          </div>
+        </header>
+
+        <DoorbellMediaPlayer event={event} />
+
+        <div className="ed-doorbell-progress" aria-hidden="true">
+          <div
+            key={event.id}
+            className="ed-doorbell-progress-bar"
+            style={{ animationDuration: `${durationSec}s` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DoorbellMediaPlayer({ event }: { event: DoorbellEvent }) {
+  const embedUrl = safeDoorbellEmbedUrl(event.embedUrl);
+  const hlsUrl = safeDoorbellStreamUrl(event.streamUrl);
+  const mp4Url = safeDoorbellStreamUrl(event.mp4Url);
+  const imageUrl = safeDoorbellImageUrl(event.image);
+
+  const initialMode: DoorbellPlayerMode = embedUrl
+    ? "embed"
+    : hlsUrl
+      ? "hls"
+      : mp4Url
+        ? "mp4"
+        : "image";
+
+  const [mode, setMode] = useState<DoorbellPlayerMode>(initialMode);
+  const [imgBust, setImgBust] = useState(() => Date.now());
+  const [imgError, setImgError] = useState(false);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    setMode(embedUrl ? "embed" : hlsUrl ? "hls" : mp4Url ? "mp4" : "image");
+    setImgError(false);
+    setStreamError(null);
+    setImgBust(Date.now());
+  }, [event.id, embedUrl, hlsUrl, mp4Url]);
+
+  useEffect(() => {
+    if (mode !== "hls" || !hlsUrl) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    setStreamError(null);
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = hlsUrl;
+      void video.play().catch(() => {});
+      return () => {
+        video.removeAttribute("src");
+        video.load();
+      };
+    }
+
+    if (Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+      });
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        void video.play().catch(() => {});
+      });
+      hls.on(Hls.Events.ERROR, (_ev, data) => {
+        if (data.fatal) {
+          setStreamError("HLS-Stream wartet auf Kamera-Verbindung.");
+        }
+      });
+      return () => {
+        hls.destroy();
+      };
+    }
+
+    setStreamError("HLS wird von diesem Browser nicht direkt unterstützt.");
+    return undefined;
+  }, [mode, hlsUrl]);
+
+  useEffect(() => {
+    if (mode !== "image" || !imageUrl) return;
+    const timer = window.setInterval(() => {
+      setImgBust(Date.now());
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [mode, imageUrl]);
+
+  const refreshedImageUrl = useMemo(() => {
+    if (!imageUrl) return "";
+    try {
+      const parsed = new URL(imageUrl);
+      parsed.searchParams.set("t", String(imgBust));
+      return parsed.toString();
+    } catch {
+      return imageUrl;
+    }
+  }, [imageUrl, imgBust]);
+
+  const modeButtons: { id: DoorbellPlayerMode; label: string; available: boolean }[] = [
+    { id: "embed", label: "Live (go2rtc)", available: Boolean(embedUrl) },
+    { id: "hls", label: "HLS", available: Boolean(hlsUrl) },
+    { id: "mp4", label: "MP4", available: Boolean(mp4Url) },
+    { id: "image", label: "Foto", available: Boolean(imageUrl) },
+  ];
+
+  return (
+    <>
+      <div className="ed-doorbell-media">
+        <div className="ed-doorbell-status-pill">
+          <span className="ed-doorbell-live-dot" />
+          {mode === "embed"
+            ? "go2rtc Live"
+            : mode === "hls"
+              ? "HLS Stream"
+              : mode === "mp4"
+                ? "fMP4 Stream"
+                : "Schnappschuss"}
+        </div>
+
+        {mode === "embed" && embedUrl ? (
+          <iframe
+            key={`${event.id}-embed`}
+            src={embedUrl}
+            title="Haustür Livestream"
+            className="ed-doorbell-iframe"
+            allow="autoplay; fullscreen"
+          />
+        ) : null}
+
+        {mode === "hls" && hlsUrl ? (
+          streamError ? (
+            <div className="ed-doorbell-standby">
+              <Video className="h-[2em] w-[2em]" />
+              <span>{streamError}</span>
+              <small>Wechsle auf „Live (go2rtc)“ oder „Foto“, falls die Kamera gerade aufwacht.</small>
+            </div>
+          ) : (
+            <video
+              ref={videoRef}
+              className="ed-doorbell-video"
+              autoPlay
+              muted
+              playsInline
+            />
+          )
+        ) : null}
+
+        {mode === "mp4" && mp4Url ? (
+          <video
+            key={`${event.id}-mp4`}
+            src={mp4Url}
+            className="ed-doorbell-video"
+            autoPlay
+            muted
+            playsInline
+            onError={() => setStreamError("MP4-Stream nicht verfügbar.")}
+          />
+        ) : null}
+
+        {mode === "image" && refreshedImageUrl && !imgError ? (
+          <img
+            src={refreshedImageUrl}
+            alt={event.title}
+            className="ed-doorbell-img"
+            onError={() => setImgError(true)}
+          />
+        ) : null}
+
+        {mode === "image" && (!refreshedImageUrl || imgError) ? (
+          <div className="ed-doorbell-standby">
+            <Camera className="h-[2em] w-[2em]" />
+            <span>Kamerabild noch nicht bereit</span>
+            <small>Prüfe in Verbindung → Haustür, ob die Render-Bridge und go2rtc laufen.</small>
+          </div>
+        ) : null}
+      </div>
+
+      <footer className="ed-doorbell-foot">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {modeButtons
+            .filter((item) => item.available)
+            .map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="ed-doorbell-mode-btn"
+                data-active={mode === item.id ? "true" : "false"}
+                onClick={() => {
+                  setStreamError(null);
+                  setImgError(false);
+                  setMode(item.id);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+        </div>
+        {mode === "image" && imageUrl ? (
+          <button
+            type="button"
+            className="ed-doorbell-mode-btn"
+            onClick={() => {
+              setImgError(false);
+              setImgBust(Date.now());
+            }}
+          >
+            <RefreshCw className="h-[1em] w-[1em]" />
+            Neu laden
+          </button>
+        ) : null}
+      </footer>
+    </>
+  );
+}
+

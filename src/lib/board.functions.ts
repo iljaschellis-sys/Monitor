@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { mergeAgenda, manualToLive } from "./agenda";
 import {
+  DEFAULT_DOORBELL_BRIDGE_URL,
   DEFAULT_PREFS,
   DEFAULT_TOOLS,
   type BoardEvent,
@@ -13,6 +14,14 @@ import {
   type Tools,
   type WeatherNow,
 } from "./board-types";
+import {
+  DOORBELL_DEFAULT_DURATION_SEC,
+  buildDoorbellBridgeMedia,
+  normalizeDoorbellBridgeUrl,
+  normalizeDoorbellStreamName,
+  type DoorbellBridgeHealth,
+  type DoorbellEvent,
+} from "./doorbell";
 import { normalizeSolixUrl, parseSolixPayload } from "./solix";
 
 const BLOCK_SIZE_SCHEMA = z.enum(["xs", "s", "m", "l"]);
@@ -31,6 +40,7 @@ const TOOLS_SCHEMA = z
     countdown: z.boolean().optional(),
     note: z.boolean().optional(),
     solix: z.boolean().optional(),
+    doorbell: z.boolean().optional(),
   })
   .strict();
 
@@ -139,6 +149,13 @@ export const saveBoardPatch = createServerFn({ method: "POST" })
       tools: TOOLS_SCHEMA.optional(),
       look: LOOK_SCHEMA.optional(),
       solix: z.object({ jsonUrl: z.string().max(2048).optional() }).strict().optional(),
+      doorbell: z
+        .object({
+          bridgeUrl: z.string().max(2048).optional(),
+          streamName: z.string().max(64).optional(),
+        })
+        .strict()
+        .optional(),
     }),
   )
   .handler(async ({ data }): Promise<BoardSnap> => {
@@ -200,6 +217,20 @@ export const saveBoardPatch = createServerFn({ method: "POST" })
         jsonUrl = trimmed ? await assertSafePublicUrl(trimmed) : "";
       }
       prefs.solix = { ...prefs.solix, jsonUrl };
+    }
+    if (data.doorbell) {
+      let bridgeUrl = prefs.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL;
+      if (data.doorbell.bridgeUrl !== undefined) {
+        const trimmed = normalizeDoorbellBridgeUrl(data.doorbell.bridgeUrl);
+        bridgeUrl = trimmed
+          ? (await assertSafePublicUrl(trimmed, { httpsOnly: true })).replace(/\/+$/, "")
+          : "";
+      }
+      const streamName =
+        data.doorbell.streamName !== undefined
+          ? normalizeDoorbellStreamName(data.doorbell.streamName)
+          : normalizeDoorbellStreamName(prefs.doorbell?.streamName);
+      prefs.doorbell = { bridgeUrl, streamName };
     }
 
     await query(
@@ -585,6 +616,8 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       lon: board.lon,
       ics: board.icsUrl,
       solixUrl: prefs?.solix?.jsonUrl ?? "",
+      doorbellBridgeUrl: prefs?.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL,
+      doorbellStream: normalizeDoorbellStreamName(prefs?.doorbell?.streamName),
       apkUrl,
       theme: prefs?.theme ?? "auto",
       tools: { ...DEFAULT_TOOLS, ...prefs?.tools },
@@ -625,5 +658,106 @@ export const pushMonitorFeed = createServerFn({ method: "POST" })
       return { ok: posted.ok, apkUrl };
     } catch {
       return { ok: false, apkUrl };
+    }
+  });
+
+export const checkDoorbellBridge = createServerFn({ method: "GET" })
+  .validator(z.object({ bridgeUrl: z.string().max(2048) }))
+  .handler(async ({ data }): Promise<DoorbellBridgeHealth> => {
+    const clean = normalizeDoorbellBridgeUrl(data.bridgeUrl);
+    if (!clean) {
+      return { ok: false, error: "Bitte eine gültige HTTPS-Bridge-URL eingeben." };
+    }
+    try {
+      const { safeFetchPublicText } = await import("./url-safety.server");
+      const fetched = await safeFetchPublicText(`${clean}/health`, {
+        httpsOnly: true,
+        timeoutMs: 9000,
+        maxBytes: 64 * 1024,
+      });
+      if (!fetched.ok) {
+        return {
+          ok: false,
+          error: `Bridge antwortet mit Status ${fetched.status}.`,
+        };
+      }
+      const parsed = JSON.parse(fetched.text) as Record<string, unknown>;
+      return {
+        ok: parsed.ok !== false,
+        mqttConnected: parsed.mqttConnected === true,
+        go2rtcRunning: parsed.go2rtcRunning === true,
+        go2rtcConfigured: parsed.go2rtcConfigured === true,
+        tuyaConfigured: parsed.tuyaConfigured === true,
+        smeeConfigured: parsed.smeeConfigured === true,
+        streamName: typeof parsed.streamName === "string" ? parsed.streamName : undefined,
+        lastDoorbellAt:
+          typeof parsed.lastDoorbellAt === "string" ? parsed.lastDoorbellAt : null,
+        lastTriggerReason:
+          typeof parsed.lastTriggerReason === "string" ? parsed.lastTriggerReason : null,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error && err.message
+            ? err.message
+            : "Render-Bridge nicht erreichbar (evtl. im Standby).",
+      };
+    }
+  });
+
+export const triggerDoorbellTest = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      boardId: z.string().min(8).max(80),
+      live: z.boolean().optional(),
+      silent: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ data }): Promise<{ ok: boolean; event: DoorbellEvent | null }> => {
+    const { assertSameSiteRequest } = await import("./auth/isolation.server");
+    assertSameSiteRequest();
+
+    const { query } = await import("./db");
+    const { ensureBoardSmeeUrl, rowToBoard } = await import("./board.server");
+    const { assertSafeSmeeUrl } = await import("./url-safety.server");
+    type BoardRow = import("./board.server").BoardRow;
+
+    const res = await query<BoardRow>(
+      "SELECT id, code, name, city, lat, lon, tz, ics_url, prefs_json, created_at FROM boards WHERE id = $1 LIMIT 1",
+      [data.boardId],
+    );
+    const row = res.rows[0];
+    if (!row) return { ok: false, event: null };
+
+    const ensured = await ensureBoardSmeeUrl(row);
+    const board = rowToBoard(ensured);
+    const prefs = board.prefs ?? DEFAULT_PREFS;
+    const bridgeUrl = prefs.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL;
+    const streamName = normalizeDoorbellStreamName(prefs.doorbell?.streamName);
+    const media = buildDoorbellBridgeMedia(bridgeUrl, streamName);
+
+    const event: DoorbellEvent = {
+      id: `${data.live ? "live" : "test"}-${Date.now()}`,
+      at: new Date().toISOString(),
+      title: data.live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
+      source: data.live ? "webhook" : "test",
+      ...media,
+      durationSec: DOORBELL_DEFAULT_DURATION_SEC,
+      silent: data.silent === true || data.live === true,
+    };
+
+    try {
+      const smeeUrl = assertSafeSmeeUrl(prefs.smeeUrl ?? "");
+      const posted = await fetch(smeeUrl, {
+        method: "POST",
+        redirect: "error",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ doorbell: event }),
+        signal: AbortSignal.timeout(5000),
+      });
+      return { ok: posted.ok, event };
+    } catch {
+      return { ok: false, event };
     }
   });

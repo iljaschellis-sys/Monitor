@@ -1,11 +1,18 @@
-import { CalendarDays, Settings2, SlidersHorizontal, Trash2, Tv } from "lucide-react";
+import { BellRing, CalendarDays, CheckCircle2, RefreshCw, Settings2, SlidersHorizontal, Trash2, Tv, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MonitorView } from "@/components/monitor-view";
 import { SolixViz } from "@/components/solix-viz";
-import { fetchCities } from "@/lib/board.functions";
+import { checkDoorbellBridge, fetchCities } from "@/lib/board.functions";
 import { APK_RELEASE_URL, DEFAULT_PREFS, DEFAULT_SOLIX_URL, type BlockId, type BlockSize, type CityHit, type Slots } from "@/lib/board-types";
 import { cn } from "@/lib/cn";
 import { manualToLive } from "@/lib/agenda";
+import {
+  DEFAULT_DOORBELL_BRIDGE_URL,
+  DEFAULT_DOORBELL_STREAM_NAME,
+  normalizeDoorbellBridgeUrl,
+  normalizeDoorbellStreamName,
+  type DoorbellBridgeHealth,
+} from "@/lib/doorbell";
 import { eventSortKey } from "@/lib/format";
 import { HERD_APK_BASE64 } from "@/lib/herd-apk";
 import { normalizeIcsUrl } from "@/lib/ics";
@@ -22,12 +29,13 @@ const TABS: { id: Tab; label: string; icon: typeof CalendarDays }[] = [
   { id: "more", label: "Verbindung", icon: Settings2 },
 ];
 
-const TOOLS: { key: "clock" | "date" | "weather" | "calendar" | "solix"; label: string }[] = [
+const TOOLS: { key: "clock" | "date" | "weather" | "calendar" | "solix" | "doorbell"; label: string }[] = [
   { key: "clock", label: "Uhr" },
   { key: "date", label: "Datum" },
   { key: "weather", label: "Wetter" },
   { key: "calendar", label: "Kalender" },
   { key: "solix", label: "Solix" },
+  { key: "doorbell", label: "Klingel" },
 ];
 
 export function RemoteView({ herd, onMonitor }: { herd: Herd; onMonitor?: () => void }) {
@@ -91,7 +99,7 @@ export function RemoteView({ herd, onMonitor }: { herd: Herd; onMonitor?: () => 
       <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
         {tab === "cal" ? <CalendarPane herd={herd} /> : null}
         {tab === "look" ? <LookPane herd={herd} /> : null}
-        {tab === "more" ? <MorePane herd={herd} /> : null}
+        {tab === "more" ? <MorePane herd={herd} onOpenPreview={() => setPreview(true)} /> : null}
       </div>
 
       <nav aria-label="Fernbedienung" className="safe-bottom grid grid-cols-3 gap-1 border-t border-line px-2 pt-2">
@@ -614,7 +622,212 @@ function SolixDesign({ herd }: { herd: Herd }) {
   );
 }
 
-function MorePane({ herd }: { herd: Herd }) {
+function DoorbellCard({
+  herd,
+  onOpenPreview,
+}: {
+  herd: Herd;
+  onOpenPreview: () => void;
+}) {
+  const savedBridgeUrl =
+    herd.snap?.board?.prefs?.doorbell?.bridgeUrl ?? DEFAULT_DOORBELL_BRIDGE_URL;
+  const savedStreamName =
+    herd.snap?.board?.prefs?.doorbell?.streamName ?? DEFAULT_DOORBELL_STREAM_NAME;
+
+  const [bridgeUrl, setBridgeUrl] = useState(savedBridgeUrl);
+  const [streamName, setStreamName] = useState(savedStreamName);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [health, setHealth] = useState<DoorbellBridgeHealth | null>(null);
+  const [triggerNote, setTriggerNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBridgeUrl(savedBridgeUrl);
+  }, [savedBridgeUrl]);
+
+  useEffect(() => {
+    setStreamName(savedStreamName);
+  }, [savedStreamName]);
+
+  const runHealthCheck = async (targetUrl: string) => {
+    const clean = normalizeDoorbellBridgeUrl(targetUrl);
+    if (!clean) {
+      setHealth({ ok: false, error: "Bitte eine gültige HTTPS-Bridge-URL eingeben." });
+      return;
+    }
+    setChecking(true);
+    try {
+      const serverRes = await checkDoorbellBridge({ data: { bridgeUrl: clean } });
+      if (serverRes && !(serverRes instanceof Response) && typeof serverRes === "object") {
+        setHealth(serverRes);
+        return;
+      }
+    } catch {
+      // Fallback to direct CORS browser health check on static/offline mode
+    } finally {
+      setChecking(false);
+    }
+
+    setChecking(true);
+    try {
+      const directRes = await fetch(`${clean}/health`, {
+        signal: AbortSignal.timeout(9000),
+      });
+      if (!directRes.ok) {
+        setHealth({ ok: false, error: `Bridge antwortet mit Status ${directRes.status}.` });
+        return;
+      }
+      const parsed = (await directRes.json()) as Record<string, unknown>;
+      setHealth({
+        ok: parsed.ok !== false,
+        mqttConnected: parsed.mqttConnected === true,
+        go2rtcRunning: parsed.go2rtcRunning === true,
+        go2rtcConfigured: parsed.go2rtcConfigured === true,
+        tuyaConfigured: parsed.tuyaConfigured === true,
+        smeeConfigured: parsed.smeeConfigured === true,
+        streamName: typeof parsed.streamName === "string" ? parsed.streamName : undefined,
+        lastDoorbellAt: typeof parsed.lastDoorbellAt === "string" ? parsed.lastDoorbellAt : null,
+        lastTriggerReason:
+          typeof parsed.lastTriggerReason === "string" ? parsed.lastTriggerReason : null,
+      });
+    } catch {
+      setHealth({
+        ok: false,
+        error: "Render-Bridge derzeit nicht erreichbar (evtl. Standby oder noch im Build).",
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <section className="card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="kicker">Haustür · Klingel &amp; go2rtc</p>
+        {health?.ok ? (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
+            <CheckCircle2 className="size-3.5 text-accent" />
+            Erreichbar
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-2 text-pretty text-sm text-muted">
+        Die Render-Bridge verbindet TuyaOpenMQ (Klingelsignal) mit go2rtc (WebRTC/HLS-Livestream) und weckt den Monitor automatisch auf.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_9rem]">
+        <input
+          className="field"
+          value={bridgeUrl}
+          placeholder={DEFAULT_DOORBELL_BRIDGE_URL}
+          aria-label="Render-Bridge-URL"
+          onChange={(event) => {
+            setBridgeUrl(event.target.value);
+            setUrlError(null);
+          }}
+        />
+        <input
+          className="field"
+          value={streamName}
+          placeholder={DEFAULT_DOORBELL_STREAM_NAME}
+          aria-label="go2rtc Stream-Name"
+          onChange={(event) => setStreamName(event.target.value)}
+        />
+      </div>
+      {urlError ? <p className="mt-2 text-xs text-alert">{urlError}</p> : null}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn"
+          disabled={checking}
+          onClick={() => {
+            const cleanUrl = bridgeUrl.trim() ? normalizeDoorbellBridgeUrl(bridgeUrl) : "";
+            if (bridgeUrl.trim() && !cleanUrl) {
+              setUrlError("Bitte eine gültige HTTPS-Adresse (z. B. https://herd-tuya-bridge.onrender.com) eingeben.");
+              return;
+            }
+            const cleanStream = normalizeDoorbellStreamName(streamName);
+            setBridgeUrl(cleanUrl);
+            setStreamName(cleanStream);
+            setUrlError(null);
+            void herd
+              .saveBoard({
+                doorbell: { bridgeUrl: cleanUrl, streamName: cleanStream },
+              })
+              .then(() => (cleanUrl ? runHealthCheck(cleanUrl) : undefined));
+          }}
+        >
+          <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
+          {checking ? "Prüfe Brücke …" : "Speichern & prüfen"}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            setTriggerNote("Klingel-Test an Monitor & Fire TV gesendet …");
+            void herd.testDoorbell().then(() => {
+              onOpenPreview();
+            });
+          }}
+        >
+          <BellRing className="size-3.5" />
+          Klingel testen
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            setTriggerNote("Live-Stream in Monitor-Vorschau geöffnet.");
+            void herd.testDoorbell({ live: true, silent: true }).then(() => {
+              onOpenPreview();
+            });
+          }}
+        >
+          <Video className="size-3.5" />
+          Kamera live öffnen
+        </button>
+      </div>
+
+      {triggerNote ? <p className="mt-2 text-xs text-muted">{triggerNote}</p> : null}
+
+      {health ? (
+        <div className="mt-3 rounded-[var(--herd-radius)] border border-line bg-bg p-3 text-xs">
+          {health.ok ? (
+            <div className="flex flex-col gap-1 text-muted">
+              <p className="text-ink">
+                TuyaOpenMQ: <strong>{health.mqttConnected ? "Verbunden" : "Wartet auf Verbindung"}</strong> · go2rtc:{" "}
+                <strong>{health.go2rtcRunning ? "Läuft" : "Standby / Aus"}</strong>
+              </p>
+              {health.go2rtcConfigured === false ? (
+                <p className="text-alert">
+                  Auf Render fehlen noch TUYA_APP_EMAIL / TUYA_APP_PASSWORD / TUYA_DEVICE_ID für go2rtc.
+                </p>
+              ) : null}
+              {health.smeeConfigured === false ? (
+                <p className="text-alert">Auf Render ist keine SMEE_URL eingetragen.</p>
+              ) : null}
+              {health.lastDoorbellAt ? (
+                <p>Letztes Signal: {new Date(health.lastDoorbellAt).toLocaleString("de-DE")}</p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-alert">{health.error ?? "Brücke nicht erreichbar."}</p>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function MorePane({
+  herd,
+  onOpenPreview,
+}: {
+  herd: Herd;
+  onOpenPreview: () => void;
+}) {
   const board = herd.snap?.board;
   const [city, setCity] = useState("");
   const [hits, setHits] = useState<CityHit[]>([]);
@@ -636,6 +849,7 @@ function MorePane({ herd }: { herd: Herd }) {
         onPush={herd.pushFeed}
         onSaveFeedUrl={(nextUrl) => herd.saveBoard({ smeeUrl: nextUrl })}
       />
+      <DoorbellCard herd={herd} onOpenPreview={onOpenPreview} />
       <section className="card p-4">
         <p className="kicker">Ort</p>
         <p className="mt-2 text-sm text-muted">{board?.city || "Noch kein Ort"}</p>

@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { query } from "./db";
 import {
+  DEFAULT_DOORBELL_BRIDGE_URL,
   DEFAULT_SOLIX_URL,
   DEFAULT_TOOLS,
   type Board,
@@ -159,6 +160,10 @@ export async function ensureDefaultBoard(): Promise<BoardRow> {
     },
     solix: {
       jsonUrl: DEFAULT_SOLIX_URL,
+    },
+    doorbell: {
+      bridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL,
+      streamName: "doorbell",
     },
   };
   await query(

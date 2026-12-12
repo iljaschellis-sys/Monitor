@@ -1,18 +1,18 @@
 import { o as __toESM } from "../_runtime.mjs";
-import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
 import { t as createServerFn } from "./ssr.mjs";
 import { t as createSsrRpc } from "./createSsrRpc-D4VqnxQU.mjs";
-import { a as addDaysYmd, c as isUpcoming, d as normalizeSolixUrl, f as pad2, h as zonedParts, i as DEFAULT_TOOLS, l as manualToLive, m as weatherLabel, n as DEFAULT_PREFS, o as eventSortKey, p as parseSolixPayload, r as DEFAULT_SOLIX_URL, s as eventYmd, t as APK_RELEASE_URL, u as mergeAgenda } from "./solix-DYzlyzkj.mjs";
-import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-CHbolvNm.mjs";
+import { C as safeDoorbellStreamUrl, S as safeDoorbellImageUrl, T as zonedParts, _ as normalizeIncomingDoorbell, a as DEFAULT_PREFS, b as parseSolixPayload, c as addDaysYmd, d as eventYmd, f as isUpcoming, g as normalizeDoorbellStreamName, h as normalizeDoorbellBridgeUrl, l as buildDoorbellBridgeMedia, m as mergeAgenda, o as DEFAULT_SOLIX_URL, p as manualToLive, r as DEFAULT_DOORBELL_BRIDGE_URL$1, s as DEFAULT_TOOLS, t as APK_RELEASE_URL, u as eventSortKey, v as normalizeSolixUrl, w as weatherLabel, x as safeDoorbellEmbedUrl, y as pad2 } from "./solix-D53wDJYY.mjs";
+import { a as number, c as union, i as literal, n as array, o as object, r as boolean, s as string, t as _enum } from "../_libs/zod.mjs";
+import { n as parseIcsEvents, t as normalizeIcsUrl } from "./ics-sBpJ7XIQ.mjs";
 import { c as normalizeSolixChart, l as normalizeVariation, o as normalizeMonitor, s as normalizeSlots } from "./look-BA4VzqI4.mjs";
 import { n as stockTheme } from "./stock-CJui9mDw.mjs";
-import { n as safeDoorbellImageUrl, t as normalizeDoorbellEvent } from "./doorbell-DX9Y4bk9.mjs";
 import { a as require_react, i as require_jsx_runtime, r as useQueryClient, t as useQuery } from "../_libs/react+tanstack__react-query.mjs";
-import { C as CalendarDays, D as ArrowDownToLine, E as ArrowUpFromLine, S as Camera, T as BatteryMedium, _ as CloudLightning, a as Sun, b as Clock3, d as House, f as Euro, g as CloudRain, h as CloudSnow, m as CloudSun, n as X, o as SunMedium, p as Cloud, t as Zap, v as CloudFog, w as BellRing, y as CloudDrizzle } from "../_libs/lucide-react.mjs";
+import { A as BatteryMedium, C as CloudDrizzle, D as Camera, M as ArrowDownToLine, O as CalendarDays, S as CloudFog, _ as Cloud, a as Video, b as CloudRain, c as Sun, g as Euro, h as House, i as Volume2, j as ArrowUpFromLine, k as BellRing, l as SunMedium, n as X, p as RefreshCw, r as VolumeX, t as Zap, v as CloudSun, w as Clock3, x as CloudLightning, y as CloudSnow } from "../_libs/lucide-react.mjs";
+import { t as Hls } from "../_libs/hls.js.mjs";
 import { n as format, t as de } from "../_libs/date-fns.mjs";
 import { t as clsx } from "../_libs/clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-// node_modules/.nitro/vite/services/ssr/assets/use-herd-CkPRNBnB.js
+// node_modules/.nitro/vite/services/ssr/assets/use-herd-D2h_B8ah.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 function cn(...inputs) {
@@ -940,11 +940,6 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 			style: stageStyle,
 			children: [
 				locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
-				herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
-					doorbell: herd.doorbell,
-					tz,
-					onDismiss: herd.dismissDoorbell
-				}) : null,
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "ed-trio-stage",
 					children: [showTrioHeader ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
@@ -1015,7 +1010,13 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 							})]
 						}) : null]
 					})]
-				})
+				}),
+				tools.doorbell !== false && herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+					event: herd.doorbell,
+					tz,
+					onDismiss: herd.dismissDoorbell,
+					embedded
+				}) : null
 			]
 		});
 	}
@@ -1027,11 +1028,6 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 		style: stageStyle,
 		children: [
 			locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
-			herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
-				doorbell: herd.doorbell,
-				tz,
-				onDismiss: herd.dismissDoorbell
-			}) : null,
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "ed-split",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
@@ -1116,7 +1112,13 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 						})]
 					}) : null]
 				})]
-			})
+			}),
+			tools.doorbell !== false && herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+				event: herd.doorbell,
+				tz,
+				onDismiss: herd.dismissDoorbell,
+				embedded
+			}) : null
 		]
 	});
 	const wideCal = [
@@ -1134,11 +1136,6 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 		style: stageStyle,
 		children: [
 			locked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SilkAwake, {}) : null,
-			herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
-				doorbell: herd.doorbell,
-				tz,
-				onDismiss: herd.dismissDoorbell
-			}) : null,
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "ed-grid",
 				"data-layout": stageLayout,
@@ -1208,7 +1205,13 @@ function MonitorView({ herd, embedded, anchor, locked }) {
 						})]
 					}) : null
 				]
-			})
+			}),
+			tools.doorbell !== false && herd.doorbell ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellOverlay, {
+				event: herd.doorbell,
+				tz,
+				onDismiss: herd.dismissDoorbell,
+				embedded
+			}) : null
 		]
 	});
 }
@@ -1651,139 +1654,275 @@ function playDoorbellChime() {
 		const AudioCtx = window.AudioContext || window.webkitAudioContext;
 		if (!AudioCtx) return;
 		const ctx = new AudioCtx();
-		[659.25, 523.25].forEach((freq, idx) => {
+		const now = ctx.currentTime;
+		[
+			523.25,
+			659.25,
+			783.99
+		].forEach((freq, idx) => {
 			const osc = ctx.createOscillator();
 			const gain = ctx.createGain();
-			const start = ctx.currentTime + idx * .24;
 			osc.type = "sine";
-			osc.frequency.setValueAtTime(freq, start);
-			gain.gain.setValueAtTime(.001, start);
-			gain.gain.exponentialRampToValueAtTime(.14, start + .03);
-			gain.gain.exponentialRampToValueAtTime(.001, start + .45);
+			osc.frequency.setValueAtTime(freq, now + idx * .14);
+			gain.gain.setValueAtTime(.001, now + idx * .14);
+			gain.gain.exponentialRampToValueAtTime(.18, now + idx * .14 + .03);
+			gain.gain.exponentialRampToValueAtTime(.001, now + idx * .14 + .55);
 			osc.connect(gain);
 			gain.connect(ctx.destination);
-			osc.start(start);
-			osc.stop(start + .48);
+			osc.start(now + idx * .14);
+			osc.stop(now + idx * .14 + .58);
 		});
 		window.setTimeout(() => {
 			ctx.close().catch(() => {});
-		}, 1200);
+		}, 1500);
 	} catch {}
 }
-function DoorbellOverlay({ doorbell, tz, onDismiss }) {
-	const totalSec = doorbell.durationSec ?? 25;
-	const [remaining, setRemaining] = (0, import_react.useState)(totalSec);
-	const dismissRef = (0, import_react.useRef)(null);
-	const safeImg = safeDoorbellImageUrl(doorbell.image);
+function DoorbellOverlay({ event, tz, onDismiss, embedded }) {
+	const [muted, setMuted] = (0, import_react.useState)(Boolean(event.silent));
 	(0, import_react.useEffect)(() => {
-		setRemaining(totalSec);
-		playDoorbellChime();
-		dismissRef.current?.focus();
-		const startMs = Date.now();
-		const id = window.setInterval(() => {
-			const elapsed = Math.floor((Date.now() - startMs) / 1e3);
-			setRemaining(Math.max(0, totalSec - elapsed));
-		}, 250);
-		return () => window.clearInterval(id);
-	}, [doorbell.id, totalSec]);
+		setMuted(Boolean(event.silent));
+		if (!event.silent && !embedded) playDoorbellChime();
+	}, [
+		event.id,
+		event.silent,
+		embedded
+	]);
 	(0, import_react.useEffect)(() => {
-		const onKeyDown = (event) => {
-			if (event.key === "Escape" || event.key === "Enter" || event.key === " " || event.key === "Backspace") {
-				event.preventDefault();
-				onDismiss();
-			}
+		const onKeyDown = (ev) => {
+			if (ev.key === "Escape") onDismiss();
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [onDismiss]);
-	const timeParts = (0, import_react.useMemo)(() => {
-		const dt = new Date(doorbell.at);
-		if (Number.isNaN(dt.getTime())) return "";
-		const z = zonedParts(tz, dt);
-		return `${pad2(z.hour)}:${pad2(z.minute)}:${pad2(z.second)}`;
-	}, [doorbell.at, tz]);
-	const sourceLabel = doorbell.source === "test" ? "Testsignal" : doorbell.source === "webhook" ? "Haustür · Bridge" : "Bauhn · Tuya Cloud";
-	const pct = Math.max(0, Math.min(100, Math.round(remaining / totalSec * 100)));
+	const eventDate = new Date(event.at);
+	const parts = Number.isNaN(eventDate.getTime()) ? zonedParts(tz, /* @__PURE__ */ new Date()) : zonedParts(tz, eventDate);
+	const timeLabel = `${pad2(parts.hour)}:${pad2(parts.minute)} Uhr`;
+	const durationSec = event.durationSec ?? 35;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "ed-doorbell-overlay",
 		role: "dialog",
 		"aria-modal": "true",
-		"aria-live": "assertive",
-		"aria-label": doorbell.title,
-		onClick: onDismiss,
+		"aria-label": event.title,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "ed-doorbell-card",
-			onClick: (event) => event.stopPropagation(),
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 					className: "ed-doorbell-head",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "ed-doorbell-badge",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "ed-doorbell-icon-wrap",
-							"aria-hidden": "true",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellRing, { className: "ed-doorbell-ringing h-[1.15em] w-[1.15em]" })
+							className: cn("ed-doorbell-icon-wrap", !event.silent && "ed-doorbell-ringing"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellRing, { className: "h-[1.15em] w-[1.15em]" })
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "min-w-0",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "ed-meta-label",
-								children: [sourceLabel, timeParts ? ` · ${timeParts}` : ""]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-								className: "ed-doorbell-title",
-								children: doorbell.title
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								className: "ed-doorbell-title truncate",
+								children: event.title
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "ed-doorbell-sub",
+								children: [
+									timeLabel,
+									" · ",
+									event.source === "test" ? "Test" : event.source === "webhook" ? "Live-Ansicht" : "Tuya Klingel"
+								]
 							})]
 						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-						className: "ed-meta-label tabular-nums",
-						children: [remaining, " s"]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "ed-doorbell-actions",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "ed-doorbell-mode-btn",
+							"aria-label": muted ? "Ton an" : "Ton aus",
+							onClick: () => setMuted((prev) => !prev),
+							children: muted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "h-[1.1em] w-[1.1em]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "h-[1.1em] w-[1.1em]" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: "ed-doorbell-dismiss",
+							onClick: onDismiss,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "h-[1.05em] w-[1.05em]" }), "Schließen"]
+						})]
 					})]
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "ed-doorbell-media",
-					children: safeImg ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-						src: safeImg,
-						alt: "Türklingel-Schnappschuss",
-						className: "ed-doorbell-img",
-						referrerPolicy: "no-referrer"
-					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "ed-doorbell-standby",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
-								className: "h-[2.4em] w-[2.4em] opacity-80",
-								"aria-hidden": "true"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: doorbell.source === "test" ? "Klingel-Test aktiv" : "Klingelsignal empfangen" }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: doorbell.source === "test" ? "Bei echtem Klingeln der Bauhn-Kamera erscheint hier automatisch das entschlüsselte Tuya-Bild." : "Die akkubetriebene Türklingel hat ausgelöst (kein Vorschaubild in diesem Ereignis)." })
-						]
-					})
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "ed-doorbell-foot",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "ed-meta-label",
-						children: "Automatisch ausblenden · OK / Zurück schließt sofort"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						ref: dismissRef,
-						type: "button",
-						className: "ed-doorbell-dismiss inline-flex items-center gap-2",
-						onClick: onDismiss,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
-							className: "h-[1em] w-[1em]",
-							"aria-hidden": "true"
-						}), "Schließen"]
-					})]
-				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorbellMediaPlayer, { event }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "ed-doorbell-progress",
 					"aria-hidden": "true",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "ed-doorbell-progress-bar",
-						style: { width: `${pct}%` }
-					})
+						style: { animationDuration: `${durationSec}s` }
+					}, event.id)
 				})
 			]
 		})
 	});
+}
+function DoorbellMediaPlayer({ event }) {
+	const embedUrl = safeDoorbellEmbedUrl(event.embedUrl);
+	const hlsUrl = safeDoorbellStreamUrl(event.streamUrl);
+	const mp4Url = safeDoorbellStreamUrl(event.mp4Url);
+	const imageUrl = safeDoorbellImageUrl(event.image);
+	const [mode, setMode] = (0, import_react.useState)(embedUrl ? "embed" : hlsUrl ? "hls" : mp4Url ? "mp4" : "image");
+	const [imgBust, setImgBust] = (0, import_react.useState)(() => Date.now());
+	const [imgError, setImgError] = (0, import_react.useState)(false);
+	const [streamError, setStreamError] = (0, import_react.useState)(null);
+	const videoRef = (0, import_react.useRef)(null);
+	(0, import_react.useEffect)(() => {
+		setMode(embedUrl ? "embed" : hlsUrl ? "hls" : mp4Url ? "mp4" : "image");
+		setImgError(false);
+		setStreamError(null);
+		setImgBust(Date.now());
+	}, [
+		event.id,
+		embedUrl,
+		hlsUrl,
+		mp4Url
+	]);
+	(0, import_react.useEffect)(() => {
+		if (mode !== "hls" || !hlsUrl) return;
+		const video = videoRef.current;
+		if (!video) return;
+		setStreamError(null);
+		if (video.canPlayType("application/vnd.apple.mpegurl")) {
+			video.src = hlsUrl;
+			video.play().catch(() => {});
+			return () => {
+				video.removeAttribute("src");
+				video.load();
+			};
+		}
+		if (Hls.isSupported()) {
+			const hls = new Hls({
+				enableWorker: true,
+				lowLatencyMode: true
+			});
+			hls.loadSource(hlsUrl);
+			hls.attachMedia(video);
+			hls.on(Hls.Events.MANIFEST_PARSED, () => {
+				video.play().catch(() => {});
+			});
+			hls.on(Hls.Events.ERROR, (_ev, data) => {
+				if (data.fatal) setStreamError("HLS-Stream wartet auf Kamera-Verbindung.");
+			});
+			return () => {
+				hls.destroy();
+			};
+		}
+		setStreamError("HLS wird von diesem Browser nicht direkt unterstützt.");
+	}, [mode, hlsUrl]);
+	(0, import_react.useEffect)(() => {
+		if (mode !== "image" || !imageUrl) return;
+		const timer = window.setInterval(() => {
+			setImgBust(Date.now());
+		}, 3500);
+		return () => window.clearInterval(timer);
+	}, [mode, imageUrl]);
+	const refreshedImageUrl = (0, import_react.useMemo)(() => {
+		if (!imageUrl) return "";
+		try {
+			const parsed = new URL(imageUrl);
+			parsed.searchParams.set("t", String(imgBust));
+			return parsed.toString();
+		} catch {
+			return imageUrl;
+		}
+	}, [imageUrl, imgBust]);
+	const modeButtons = [
+		{
+			id: "embed",
+			label: "Live (go2rtc)",
+			available: Boolean(embedUrl)
+		},
+		{
+			id: "hls",
+			label: "HLS",
+			available: Boolean(hlsUrl)
+		},
+		{
+			id: "mp4",
+			label: "MP4",
+			available: Boolean(mp4Url)
+		},
+		{
+			id: "image",
+			label: "Foto",
+			available: Boolean(imageUrl)
+		}
+	];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "ed-doorbell-media",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ed-doorbell-status-pill",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ed-doorbell-live-dot" }), mode === "embed" ? "go2rtc Live" : mode === "hls" ? "HLS Stream" : mode === "mp4" ? "fMP4 Stream" : "Schnappschuss"]
+			}),
+			mode === "embed" && embedUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("iframe", {
+				src: embedUrl,
+				title: "Haustür Livestream",
+				className: "ed-doorbell-iframe",
+				allow: "autoplay; fullscreen"
+			}, `${event.id}-embed`) : null,
+			mode === "hls" && hlsUrl ? streamError ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ed-doorbell-standby",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-[2em] w-[2em]" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: streamError }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Wechsle auf „Live (go2rtc)“ oder „Foto“, falls die Kamera gerade aufwacht." })
+				]
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				ref: videoRef,
+				className: "ed-doorbell-video",
+				autoPlay: true,
+				muted: true,
+				playsInline: true
+			}) : null,
+			mode === "mp4" && mp4Url ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				src: mp4Url,
+				className: "ed-doorbell-video",
+				autoPlay: true,
+				muted: true,
+				playsInline: true,
+				onError: () => setStreamError("MP4-Stream nicht verfügbar.")
+			}, `${event.id}-mp4`) : null,
+			mode === "image" && refreshedImageUrl && !imgError ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+				src: refreshedImageUrl,
+				alt: event.title,
+				className: "ed-doorbell-img",
+				onError: () => setImgError(true)
+			}) : null,
+			mode === "image" && (!refreshedImageUrl || imgError) ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ed-doorbell-standby",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-[2em] w-[2em]" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Kamerabild noch nicht bereit" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Prüfe in Verbindung → Haustür, ob die Render-Bridge und go2rtc laufen." })
+				]
+			}) : null
+		]
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", {
+		className: "ed-doorbell-foot",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "flex flex-wrap items-center gap-1.5",
+			children: modeButtons.filter((item) => item.available).map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: "ed-doorbell-mode-btn",
+				"data-active": mode === item.id ? "true" : "false",
+				onClick: () => {
+					setStreamError(null);
+					setImgError(false);
+					setMode(item.id);
+				},
+				children: item.label
+			}, item.id))
+		}), mode === "image" && imageUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			className: "ed-doorbell-mode-btn",
+			onClick: () => {
+				setImgError(false);
+				setImgBust(Date.now());
+			},
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "h-[1em] w-[1em]" }), "Neu laden"]
+		}) : null]
+	})] });
 }
 var BLOCK_SIZE_SCHEMA = _enum([
 	"xs",
@@ -1803,7 +1942,8 @@ var TOOLS_SCHEMA = object({
 	nextUp: boolean().optional(),
 	countdown: boolean().optional(),
 	note: boolean().optional(),
-	solix: boolean().optional()
+	solix: boolean().optional(),
+	doorbell: boolean().optional()
 }).strict();
 var LOOK_SCHEMA = object({
 	monitor: _enum([
@@ -1884,7 +2024,11 @@ var saveBoardPatch = createServerFn({ method: "POST" }).validator(object({
 	]).optional(),
 	tools: TOOLS_SCHEMA.optional(),
 	look: LOOK_SCHEMA.optional(),
-	solix: object({ jsonUrl: string().max(2048).optional() }).strict().optional()
+	solix: object({ jsonUrl: string().max(2048).optional() }).strict().optional(),
+	doorbell: object({
+		bridgeUrl: string().max(2048).optional(),
+		streamName: string().max(64).optional()
+	}).strict().optional()
 })).handler(createSsrRpc("b54ffbb5d811038612c5ed905a074e48a557b635687956aabf50daa07c3cc6c0"));
 var createBoardEvent = createServerFn({ method: "POST" }).validator(object({
 	boardId: string().min(8).max(80),
@@ -1942,11 +2086,11 @@ var pushMonitorFeed = createServerFn({ method: "POST" }).validator(object({
 		savedEur: number().nullable()
 	}).nullable().optional()
 })).handler(createSsrRpc("cec312343d1b7a556ebc66eeef4e9a77ea7dd924ca1ce43e711c8f60267af3ae"));
-var getTuyaStatus = createServerFn({ method: "GET" }).handler(createSsrRpc("7546d81aaba596bdb9c434cf946336a0a2c16a9891f2655450e7505cd8c01249"));
+var checkDoorbellBridge = createServerFn({ method: "GET" }).validator(object({ bridgeUrl: string().max(2048) })).handler(createSsrRpc("5fb6a5aa49a07db4312b67b2062f21338058971d366de4fc3221a9065c8c3bc0"));
 var triggerDoorbellTest = createServerFn({ method: "POST" }).validator(object({
-	boardId: string().min(8).max(80).optional(),
-	boardCode: string().min(2).max(32).optional(),
-	title: string().trim().min(1).max(140).optional()
+	boardId: string().min(8).max(80),
+	live: boolean().optional(),
+	silent: boolean().optional()
 })).handler(createSsrRpc("266b6cbd524976867383f72e9f8b3ca899a8e66876b5691f93b1c5234a0e1630"));
 var LOCAL_SNAP_KEY = "herd.board-snap.v1";
 var CLIENT_SENDER_ID = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
@@ -1985,6 +2129,10 @@ function makeDefaultSnap(code) {
 				tools: { ...DEFAULT_TOOLS },
 				look: { ...DEFAULT_PREFS.look },
 				solix: { jsonUrl: DEFAULT_SOLIX_URL },
+				doorbell: {
+					bridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL$1,
+					streamName: "doorbell"
+				},
 				smeeUrl: createRandomSmeeUrl()
 			},
 			createdAt: now
@@ -2004,6 +2152,9 @@ function normalizePrefs(raw) {
 	const prefs = isRecord(raw) ? raw : {};
 	const rawSolix = isRecord(prefs?.solix) ? prefs.solix : null;
 	const solixUrl = rawSolix && typeof rawSolix.jsonUrl === "string" ? normalizeSolixUrl(rawSolix.jsonUrl) : DEFAULT_SOLIX_URL;
+	const rawDoorbell = isRecord(prefs?.doorbell) ? prefs.doorbell : null;
+	const bridgeUrl = rawDoorbell && typeof rawDoorbell.bridgeUrl === "string" ? normalizeDoorbellBridgeUrl(rawDoorbell.bridgeUrl) : DEFAULT_DOORBELL_BRIDGE_URL$1;
+	const streamName = rawDoorbell && typeof rawDoorbell.streamName === "string" ? normalizeDoorbellStreamName(rawDoorbell.streamName) : "doorbell";
 	return {
 		...DEFAULT_PREFS,
 		...prefs,
@@ -2015,7 +2166,11 @@ function normalizePrefs(raw) {
 			...DEFAULT_PREFS.look,
 			...isRecord(prefs?.look) ? prefs.look : {}
 		},
-		solix: { jsonUrl: solixUrl }
+		solix: { jsonUrl: solixUrl },
+		doorbell: {
+			bridgeUrl,
+			streamName
+		}
 	};
 }
 function normalizeSnap(raw, code) {
@@ -2181,6 +2336,8 @@ function buildDirectFeedPayload(snap, weather, feedEvents, solix) {
 		lon: board.lon,
 		ics: normalizeIcsUrl(board.icsUrl ?? ""),
 		solixUrl: normalizeSolixUrl(prefs?.solix?.jsonUrl ?? ""),
+		doorbellBridgeUrl: normalizeDoorbellBridgeUrl(prefs?.doorbell?.bridgeUrl ?? ""),
+		doorbellStream: normalizeDoorbellStreamName(prefs?.doorbell?.streamName),
 		apkUrl: APK_RELEASE_URL,
 		theme: prefs?.theme ?? "auto",
 		tools: {
@@ -2238,36 +2395,30 @@ function useHerd(code, options) {
 	const [error, setError] = (0, import_react.useState)(null);
 	const [doorbell, setDoorbell] = (0, import_react.useState)(null);
 	const doorbellTimerRef = (0, import_react.useRef)(null);
-	const seenDoorbellIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const localOnlyRef = (0, import_react.useRef)(false);
 	const listenFeed = options?.listenFeed === true;
 	const dismissDoorbell = (0, import_react.useCallback)(() => {
-		if (doorbellTimerRef.current) {
+		if (doorbellTimerRef.current !== null) {
 			window.clearTimeout(doorbellTimerRef.current);
 			doorbellTimerRef.current = null;
 		}
 		setDoorbell(null);
 	}, []);
-	const showDoorbellEvent = (0, import_react.useCallback)((rawEvent) => {
-		const normalized = normalizeDoorbellEvent(rawEvent);
-		if (!normalized) return;
-		if (seenDoorbellIdsRef.current.has(normalized.id)) return;
-		seenDoorbellIdsRef.current.add(normalized.id);
-		if (seenDoorbellIdsRef.current.size > 64) {
-			const oldest = seenDoorbellIdsRef.current.values().next().value;
-			if (oldest) seenDoorbellIdsRef.current.delete(oldest);
+	const showDoorbell = (0, import_react.useCallback)((event) => {
+		if (doorbellTimerRef.current !== null) {
+			window.clearTimeout(doorbellTimerRef.current);
+			doorbellTimerRef.current = null;
 		}
-		if (doorbellTimerRef.current) window.clearTimeout(doorbellTimerRef.current);
-		setDoorbell(normalized);
-		const ms = (normalized.durationSec ?? 25) * 1e3;
+		setDoorbell(event);
+		const sec = event.durationSec ?? 35;
 		doorbellTimerRef.current = window.setTimeout(() => {
 			doorbellTimerRef.current = null;
 			setDoorbell(null);
-		}, ms);
+		}, sec * 1e3);
 	}, []);
 	(0, import_react.useEffect)(() => {
 		return () => {
-			if (doorbellTimerRef.current) window.clearTimeout(doorbellTimerRef.current);
+			if (doorbellTimerRef.current !== null) window.clearTimeout(doorbellTimerRef.current);
 		};
 	}, []);
 	const snap = normalizeSnap(useQuery({
@@ -2417,7 +2568,11 @@ function useHerd(code, options) {
 					if (typeof rawBody === "string") rawBody = JSON.parse(rawBody);
 					if (!rawBody || !isRecord(rawBody)) return;
 					const body = rawBody;
-					if (isRecord(body.doorbell)) showDoorbellEvent(body.doorbell);
+					if (body.doorbell) {
+						const currentSnap = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? readLocalSnap(code);
+						const incomingDoorbell = normalizeIncomingDoorbell(body.doorbell, currentSnap.board.prefs?.doorbell?.bridgeUrl, currentSnap.board.prefs?.doorbell?.streamName);
+						if (incomingDoorbell && currentSnap.board.prefs?.tools?.doorbell !== false) showDoorbell(incomingDoorbell);
+					}
 					if (body._sender === CLIENT_SENDER_ID) return;
 					if (!("tz" in body || "look" in body || "tools" in body || "events" in body || "manualEvents" in body || "weather" in body || "solix" in body)) return;
 					const prev = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? readLocalSnap(code);
@@ -2458,7 +2613,11 @@ function useHerd(code, options) {
 									monitor: typeof rawLook.layout === "string" ? normalizeMonitor(rawLook.layout) : normalizeMonitor(incomingLook.monitor ?? prev.board.prefs?.look?.monitor),
 									solixChart: typeof rawLook.chart === "string" ? normalizeSolixChart(rawLook.chart) : normalizeSolixChart(incomingLook.solixChart ?? prev.board.prefs?.look?.solixChart)
 								},
-								solix: typeof body.solixUrl === "string" ? { jsonUrl: normalizeSolixUrl(body.solixUrl) } : prev.board.prefs?.solix
+								solix: typeof body.solixUrl === "string" ? { jsonUrl: normalizeSolixUrl(body.solixUrl) } : prev.board.prefs?.solix,
+								doorbell: typeof body.doorbellBridgeUrl === "string" ? {
+									bridgeUrl: normalizeDoorbellBridgeUrl(body.doorbellBridgeUrl),
+									streamName: normalizeDoorbellStreamName(typeof body.doorbellStream === "string" ? body.doorbellStream : prev.board.prefs?.doorbell?.streamName)
+								} : prev.board.prefs?.doorbell
 							})
 						},
 						events: incomingManual
@@ -2506,7 +2665,7 @@ function useHerd(code, options) {
 		smeeListenUrl,
 		queryClient,
 		code,
-		showDoorbellEvent
+		showDoorbell
 	]);
 	const saveBoard = (0, import_react.useCallback)(async (patch) => {
 		if (!board) return;
@@ -2515,6 +2674,10 @@ function useHerd(code, options) {
 			...patch.solix,
 			jsonUrl: normalizeSolixUrl(patch.solix.jsonUrl)
 		} : patch.solix;
+		const normalizedDoorbellPatch = patch.doorbell ? {
+			...patch.doorbell.bridgeUrl !== void 0 ? { bridgeUrl: normalizeDoorbellBridgeUrl(patch.doorbell.bridgeUrl) } : {},
+			...patch.doorbell.streamName !== void 0 ? { streamName: normalizeDoorbellStreamName(patch.doorbell.streamName) } : {}
+		} : void 0;
 		const applyLocalPatch = () => {
 			const current = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? normalizeSnap(snap, code) ?? readLocalSnap(code);
 			const curBoard = current.board;
@@ -2544,6 +2707,10 @@ function useHerd(code, options) {
 						...normalizedSolixPatch ? { solix: {
 							...curPrefs.solix,
 							...normalizedSolixPatch
+						} } : {},
+						...normalizedDoorbellPatch ? { doorbell: {
+							...curPrefs.doorbell,
+							...normalizedDoorbellPatch
 						} } : {}
 					})
 				}
@@ -2569,7 +2736,8 @@ function useHerd(code, options) {
 				theme: patch.theme,
 				tools: patch.tools,
 				look: patch.look,
-				solix: normalizedSolixPatch
+				solix: normalizedSolixPatch,
+				doorbell: normalizedDoorbellPatch
 			} });
 			const updated = res instanceof Response ? null : normalizeSnap(res, code);
 			if (updated) {
@@ -2692,33 +2860,47 @@ function useHerd(code, options) {
 		await queryClient.invalidateQueries({ queryKey: ["live"] });
 		pushFeed();
 	}, [queryClient, pushFeed]);
-	const stablePushFeed = (0, import_react.useCallback)(() => pushFeed(), [pushFeed]);
-	const testDoorbell = (0, import_react.useCallback)(async () => {
-		const currentBoard = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code)?.board ?? board;
-		if (!currentBoard) return false;
+	const testDoorbell = (0, import_react.useCallback)(async (options) => {
+		const currentSnap = normalizeSnap(queryClient.getQueryData(["board", code ?? "default"]), code) ?? normalizeSnap(snap, code);
+		if (!currentSnap?.board) return false;
+		const currentBoard = currentSnap.board;
+		const bridgeUrl = currentBoard.prefs?.doorbell?.bridgeUrl ?? "https://herd-tuya-bridge.onrender.com";
+		const streamName = normalizeDoorbellStreamName(currentBoard.prefs?.doorbell?.streamName);
+		const live = options?.live === true;
+		const silent = options?.silent === true || live;
+		const makeEvent = () => ({
+			id: `${live ? "live" : "test"}-${Date.now()}`,
+			at: (/* @__PURE__ */ new Date()).toISOString(),
+			title: live ? "Haustür · Live-Kamera (go2rtc)" : "Klingel-Test · Haustür",
+			source: live ? "webhook" : "test",
+			...buildDoorbellBridgeMedia(bridgeUrl, streamName),
+			durationSec: 35,
+			silent
+		});
 		if (!localOnlyRef.current) try {
 			const res = await triggerDoorbellTest({ data: {
 				boardId: currentBoard.id,
-				boardCode: currentBoard.code,
-				title: "Klingel-Test (Haustür)"
+				live,
+				silent
 			} });
-			if (res && !(res instanceof Response) && isRecord(res) && typeof res.ok === "boolean") return res.ok;
-		} catch {}
+			if (res && !(res instanceof Response) && isRecord(res)) {
+				const ev = normalizeIncomingDoorbell(res.event, bridgeUrl, streamName);
+				if (ev) showDoorbell(ev);
+				if (res.ok === true) return true;
+			}
+		} catch {
+			localOnlyRef.current = true;
+		}
+		const fallbackEvent = makeEvent();
+		showDoorbell(fallbackEvent);
 		const smeeUrl = currentBoard.prefs?.smeeUrl?.trim() ?? "";
 		if (!isSafeSmeeUrl(smeeUrl)) return false;
 		try {
-			const event = {
-				id: `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-				at: (/* @__PURE__ */ new Date()).toISOString(),
-				title: "Klingel-Test (Haustür)",
-				source: "test",
-				durationSec: 25
-			};
 			return (await fetch(smeeUrl, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ doorbell: event }),
-				signal: AbortSignal.timeout(5e3)
+				body: JSON.stringify({ doorbell: fallbackEvent }),
+				signal: AbortSignal.timeout(6e3)
 			})).ok;
 		} catch {
 			return false;
@@ -2726,8 +2908,10 @@ function useHerd(code, options) {
 	}, [
 		queryClient,
 		code,
-		board
+		snap,
+		showDoorbell
 	]);
+	const stablePushFeed = (0, import_react.useCallback)(() => pushFeed(), [pushFeed]);
 	return {
 		snap,
 		weather,
@@ -2746,4 +2930,4 @@ function useHerd(code, options) {
 		dismissDoorbell
 	};
 }
-export { fetchCities as a, searchBrowserCities as c, createRandomSmeeUrl as i, useHerd as l, SolixViz as n, getTuyaStatus as o, cn as r, isSafeSmeeUrl as s, MonitorView as t };
+export { createRandomSmeeUrl as a, searchBrowserCities as c, cn as i, useHerd as l, SolixViz as n, fetchCities as o, checkDoorbellBridge as r, isSafeSmeeUrl as s, MonitorView as t };

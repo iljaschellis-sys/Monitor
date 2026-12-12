@@ -1,4 +1,4 @@
-// node_modules/.nitro/vite/services/ssr/assets/solix-DYzlyzkj.js
+// node_modules/.nitro/vite/services/ssr/assets/solix-D53wDJYY.js
 var APK_RELEASE_URL = "https://github.com/iljaschellis-sys/Monitor/releases/download/v.1.0/herd-monitor.apk";
 var DEFAULT_TOOLS = {
 	clock: true,
@@ -11,9 +11,11 @@ var DEFAULT_TOOLS = {
 	nextUp: true,
 	countdown: true,
 	note: true,
-	solix: true
+	solix: true,
+	doorbell: true
 };
 var DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
+var DEFAULT_DOORBELL_BRIDGE_URL$1 = "https://herd-tuya-bridge.onrender.com";
 var DEFAULT_PREFS = {
 	theme: "auto",
 	tools: { ...DEFAULT_TOOLS },
@@ -25,7 +27,11 @@ var DEFAULT_PREFS = {
 		photoPlace: "off",
 		solixChart: "ring"
 	},
-	solix: { jsonUrl: DEFAULT_SOLIX_URL }
+	solix: { jsonUrl: DEFAULT_SOLIX_URL },
+	doorbell: {
+		bridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL$1,
+		streamName: "doorbell"
+	}
 };
 function pad2(n) {
 	return String(Math.floor(Math.abs(n))).padStart(2, "0");
@@ -151,6 +157,103 @@ function mergeAgenda(groups, timeZone, now = /* @__PURE__ */ new Date(), options
 	merged.sort((a, b) => eventSortKey(a, timeZone) - eventSortKey(b, timeZone) || a.title.localeCompare(b.title));
 	const cap = days >= 14 ? 28 : days > 2 ? 20 : 10;
 	return merged.slice(0, cap);
+}
+var DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge.onrender.com";
+var DEFAULT_DOORBELL_STREAM_NAME = "doorbell";
+function hasControlChar(value) {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code <= 31 || code === 127) return true;
+	}
+	return false;
+}
+function isBlockedClientHost(rawHost) {
+	const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+	if (!host || host === "localhost" || host === "localhost.localdomain" || host === "ip6-localhost" || host === "ip6-loopback" || host === "::" || host === "::1" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localdomain")) return true;
+	if (/^(?:0x[0-9a-f]+|0[0-7]+|\d+)$/i.test(host)) return true;
+	const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+	if (ipv4) {
+		const a = Number(ipv4[1]);
+		const b = Number(ipv4[2]);
+		if (a === 0 || a === 10 || a === 127 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a >= 224) return true;
+	}
+	return false;
+}
+function validateSafeHttpsUrl(raw) {
+	if (typeof raw !== "string") return "";
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed.length > 2048 || hasControlChar(trimmed) || /["'()\\<>\s]/.test(trimmed)) return "";
+	let parsed;
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		return "";
+	}
+	if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+	if (isBlockedClientHost(parsed.hostname)) return "";
+	return parsed.toString();
+}
+function safeDoorbellImageUrl(raw) {
+	return validateSafeHttpsUrl(raw);
+}
+function safeDoorbellStreamUrl(raw) {
+	return validateSafeHttpsUrl(raw);
+}
+function safeDoorbellEmbedUrl(raw) {
+	return validateSafeHttpsUrl(raw);
+}
+function normalizeDoorbellBridgeUrl(raw) {
+	if (typeof raw !== "string") return "";
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	const valid = validateSafeHttpsUrl(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+	if (!valid) return "";
+	const parsed = new URL(valid);
+	parsed.search = "";
+	parsed.hash = "";
+	return parsed.toString().replace(/\/+$/, "");
+}
+function normalizeDoorbellStreamName(raw) {
+	if (typeof raw !== "string") return DEFAULT_DOORBELL_STREAM_NAME;
+	return raw.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "doorbell";
+}
+function buildDoorbellBridgeMedia(bridgeUrlRaw, streamNameRaw) {
+	const base = normalizeDoorbellBridgeUrl(bridgeUrlRaw);
+	if (!base) return {};
+	const src = encodeURIComponent(normalizeDoorbellStreamName(streamNameRaw));
+	return {
+		embedUrl: `${base}/stream.html?src=${src}&mode=webrtc,mse,hls,mjpeg`,
+		streamUrl: `${base}/api/stream.m3u8?src=${src}&mp4`,
+		mp4Url: `${base}/api/stream.mp4?src=${src}`,
+		image: `${base}/api/frame.jpeg?src=${src}&t=${Date.now()}`
+	};
+}
+function normalizeIncomingDoorbell(raw, fallbackBridgeUrl, fallbackStreamName) {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const rec = raw;
+	const id = typeof rec.id === "string" && rec.id.trim() ? rec.id.trim().slice(0, 120) : `doorbell-${Date.now()}`;
+	const at = typeof rec.at === "string" && !Number.isNaN(Date.parse(rec.at)) ? rec.at : (/* @__PURE__ */ new Date()).toISOString();
+	const title = typeof rec.title === "string" && rec.title.trim() ? rec.title.trim().slice(0, 140) : "Es klingelt an der Haustür";
+	const source = rec.source === "test" || rec.source === "webhook" || rec.source === "tuya" ? rec.source : "tuya";
+	const bridgeFallback = buildDoorbellBridgeMedia(fallbackBridgeUrl, fallbackStreamName);
+	const image = safeDoorbellImageUrl(rec.image) || bridgeFallback.image;
+	const streamUrl = safeDoorbellStreamUrl(rec.streamUrl) || bridgeFallback.streamUrl;
+	const mp4Url = safeDoorbellStreamUrl(rec.mp4Url) || bridgeFallback.mp4Url;
+	const embedUrl = safeDoorbellEmbedUrl(rec.embedUrl) || bridgeFallback.embedUrl;
+	const rawDuration = typeof rec.durationSec === "number" ? rec.durationSec : 35;
+	const durationSec = Math.max(8, Math.min(120, Math.round(rawDuration)));
+	return {
+		id,
+		at,
+		title,
+		source,
+		...image ? { image } : {},
+		...streamUrl ? { streamUrl } : {},
+		...mp4Url ? { mp4Url } : {},
+		...embedUrl ? { embedUrl } : {},
+		durationSec,
+		silent: rec.silent === true
+	};
 }
 function normalizeSolixUrl(raw) {
 	const trimmed = raw.trim();
@@ -281,4 +384,4 @@ function parseSolixPayload(rawInput) {
 		savedEur
 	};
 }
-export { addDaysYmd as a, isUpcoming as c, normalizeSolixUrl as d, pad2 as f, zonedParts as h, DEFAULT_TOOLS as i, manualToLive as l, weatherLabel as m, DEFAULT_PREFS as n, eventSortKey as o, parseSolixPayload as p, DEFAULT_SOLIX_URL as r, eventYmd as s, APK_RELEASE_URL as t, mergeAgenda as u };
+export { safeDoorbellStreamUrl as C, safeDoorbellImageUrl as S, zonedParts as T, normalizeIncomingDoorbell as _, DEFAULT_PREFS as a, parseSolixPayload as b, addDaysYmd as c, eventYmd as d, isUpcoming as f, normalizeDoorbellStreamName as g, normalizeDoorbellBridgeUrl as h, DEFAULT_DOORBELL_STREAM_NAME as i, buildDoorbellBridgeMedia as l, mergeAgenda as m, DEFAULT_DOORBELL_BRIDGE_URL as n, DEFAULT_SOLIX_URL as o, manualToLive as p, DEFAULT_DOORBELL_BRIDGE_URL$1 as r, DEFAULT_TOOLS as s, APK_RELEASE_URL as t, eventSortKey as u, normalizeSolixUrl as v, weatherLabel as w, safeDoorbellEmbedUrl as x, pad2 as y };

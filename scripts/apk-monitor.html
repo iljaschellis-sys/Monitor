@@ -733,6 +733,193 @@ html, body {
 .flow-live { stroke-dasharray: 8 6; animation: flow-move 1.6s linear infinite; }
 .flow-extra { font-family: var(--font-mono); font-size: calc(0.72 * var(--ed-base)); color: var(--ed-muted); }
 @keyframes flow-move { to { stroke-dashoffset: -28; } }
+
+/* Doorbell / go2rtc Overlay */
+.ed-doorbell-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(1.5 * var(--ed-base));
+  background: rgba(16, 15, 13, 0.78);
+  animation: doorbell-in 220ms ease-out;
+}
+.ed-doorbell-card {
+  width: min(100%, calc(50 * var(--ed-base)));
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--ed-radius) * 1.4);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--ed-bg);
+  color: var(--ed-ink);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+.ed-doorbell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.8 * var(--ed-base));
+  padding: calc(0.85 * var(--ed-base)) calc(1.15 * var(--ed-base));
+  border-bottom: 1px solid var(--ed-faint);
+}
+.ed-doorbell-badge {
+  display: flex;
+  align-items: center;
+  gap: calc(0.75 * var(--ed-base));
+  min-width: 0;
+}
+.ed-doorbell-icon-wrap {
+  width: calc(2.45 * var(--ed-base));
+  height: calc(2.45 * var(--ed-base));
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ed-accent);
+  color: #ffffff;
+  font-size: calc(1.15 * var(--ed-base));
+  flex-shrink: 0;
+}
+.ed-doorbell-ringing { animation: doorbell-ring 1.1s ease-in-out infinite; }
+.ed-doorbell-title {
+  margin: 0;
+  font-family: var(--ed-font-display);
+  font-size: calc(1.32 * var(--ed-base));
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ed-ink);
+}
+.ed-doorbell-sub {
+  margin: calc(0.15 * var(--ed-base)) 0 0;
+  font-family: var(--font-mono);
+  font-size: calc(0.68 * var(--ed-base));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ed-muted);
+}
+.ed-doorbell-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(29 * var(--ed-base));
+  background: #101215;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ed-doorbell-iframe,
+.ed-doorbell-video,
+.ed-doorbell-img {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  object-fit: cover;
+  background: #101215;
+}
+.ed-doorbell-status-pill {
+  position: absolute;
+  top: calc(0.65 * var(--ed-base));
+  left: calc(0.75 * var(--ed-base));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.35 * var(--ed-base));
+  padding: calc(0.24 * var(--ed-base)) calc(0.55 * var(--ed-base));
+  border-radius: calc(var(--ed-radius) * 0.5);
+  background: rgba(16, 18, 21, 0.78);
+  color: #f4f4f1;
+  font-family: var(--font-mono);
+  font-size: calc(0.62 * var(--ed-base));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.ed-doorbell-live-dot {
+  width: calc(0.45 * var(--ed-base));
+  height: calc(0.45 * var(--ed-base));
+  border-radius: 999px;
+  background: #ef4444;
+}
+.ed-doorbell-standby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.45 * var(--ed-base));
+  padding: calc(1.5 * var(--ed-base));
+  text-align: center;
+  color: rgba(244, 244, 241, 0.88);
+  font-size: calc(0.92 * var(--ed-base));
+}
+.ed-doorbell-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.8 * var(--ed-base));
+  padding: calc(0.7 * var(--ed-base)) calc(1.15 * var(--ed-base));
+  border-top: 1px solid var(--ed-faint);
+}
+.ed-doorbell-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.4 * var(--ed-base));
+}
+.ed-doorbell-mode-btn {
+  border-radius: calc(var(--ed-radius) * 0.65);
+  border: 1px solid var(--ed-faint);
+  background: transparent;
+  color: var(--ed-muted);
+  padding: calc(0.38 * var(--ed-base)) calc(0.72 * var(--ed-base));
+  font-family: var(--font-mono);
+  font-size: calc(0.66 * var(--ed-base));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ed-doorbell-mode-btn[data-active="true"] {
+  background: var(--ed-ink);
+  border-color: var(--ed-ink);
+  color: var(--ed-bg);
+}
+.ed-doorbell-dismiss {
+  border-radius: calc(var(--ed-radius) * 0.75);
+  background: var(--ed-ink);
+  color: var(--ed-bg);
+  border: 0;
+  padding: calc(0.45 * var(--ed-base)) calc(0.95 * var(--ed-base));
+  font-family: var(--font-mono);
+  font-size: calc(0.72 * var(--ed-base));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ed-doorbell-progress {
+  height: calc(0.24 * var(--ed-base));
+  width: 100%;
+  background: var(--ed-faint);
+  overflow: hidden;
+}
+.ed-doorbell-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: var(--ed-accent);
+  transform-origin: left center;
+}
+@keyframes doorbell-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+@keyframes doorbell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-10deg); }
+  80% { transform: rotate(8deg); }
+}
+@keyframes doorbell-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 </style>
 </head>
 <body>
@@ -815,11 +1002,52 @@ html, body {
       <div id="gridAgenda"></div>
     </section>
   </div>
+
+  <!-- Doorbell / go2rtc Overlay -->
+  <div id="doorbellOverlay" class="ed-doorbell-overlay" role="dialog" aria-modal="true" hidden>
+    <div class="ed-doorbell-card">
+      <header class="ed-doorbell-head">
+        <div class="ed-doorbell-badge">
+          <span id="doorbellIcon" class="ed-doorbell-icon-wrap">🔔</span>
+          <div style="min-width:0">
+            <h2 id="doorbellTitle" class="ed-doorbell-title">Es klingelt an der Haustür</h2>
+            <p id="doorbellSub" class="ed-doorbell-sub">Tuya Klingel · go2rtc</p>
+          </div>
+        </div>
+        <button id="doorbellCloseBtn" type="button" class="ed-doorbell-dismiss">Schließen</button>
+      </header>
+      <div class="ed-doorbell-media">
+        <div id="doorbellStatusPill" class="ed-doorbell-status-pill">
+          <span class="ed-doorbell-live-dot"></span>
+          <span id="doorbellStatusText">go2rtc Live</span>
+        </div>
+        <iframe id="doorbellIframe" class="ed-doorbell-iframe" allow="autoplay; fullscreen" hidden></iframe>
+        <video id="doorbellVideo" class="ed-doorbell-video" autoplay muted playsinline hidden></video>
+        <img id="doorbellImg" class="ed-doorbell-img" alt="Haustür Kamera" hidden>
+        <div id="doorbellStandby" class="ed-doorbell-standby" hidden>
+          <span id="doorbellStandbyText">Kamerabild wird geladen …</span>
+        </div>
+      </div>
+      <footer class="ed-doorbell-foot">
+        <div id="doorbellModeRow" class="ed-doorbell-mode-row">
+          <button type="button" class="ed-doorbell-mode-btn" data-db-mode="embed">Live (go2rtc)</button>
+          <button type="button" class="ed-doorbell-mode-btn" data-db-mode="hls">HLS</button>
+          <button type="button" class="ed-doorbell-mode-btn" data-db-mode="mp4">MP4</button>
+          <button type="button" class="ed-doorbell-mode-btn" data-db-mode="image">Foto</button>
+        </div>
+        <span style="font-size:calc(0.72 * var(--ed-base));color:var(--ed-muted)">Zurück / OK zum Schließen</span>
+      </footer>
+      <div class="ed-doorbell-progress">
+        <div id="doorbellProgressBar" class="ed-doorbell-progress-bar"></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
 const FEED = "__FEED__";
 const DEFAULT_SOLIX_URL = "https://solix-live.onrender.com/";
+const DEFAULT_DOORBELL_BRIDGE_URL = "https://herd-tuya-bridge.onrender.com";
 const state = {
   tz: "Europe/Berlin",
   city: "Berlin",
@@ -831,8 +1059,15 @@ const state = {
   lat: 52.52,
   lon: 13.405,
   ics: "",
-  solixUrl: DEFAULT_SOLIX_URL
+  solixUrl: DEFAULT_SOLIX_URL,
+  doorbellBridgeUrl: DEFAULT_DOORBELL_BRIDGE_URL,
+  doorbellStream: "doorbell",
+  doorbellEnabled: true
 };
+let doorbellTimer = 0;
+let doorbellImgTimer = 0;
+let activeDoorbellMedia = null;
+let activeDoorbellMode = "embed";
 let slides = [];
 let prevSlidesKey = "";
 let slideAt = 0;
@@ -1413,6 +1648,14 @@ function apply(rawInput, fromRemote) {
   if (typeof data.lon === "number") state.lon = data.lon;
   if (typeof data.ics === "string") state.ics = normalizeIcsUrl(data.ics);
   if (typeof data.solixUrl === "string") state.solixUrl = normalizeSolixUrl(data.solixUrl);
+  if (typeof data.doorbellBridgeUrl === "string") {
+    state.doorbellBridgeUrl = normalizeBridgeBase(data.doorbellBridgeUrl);
+  }
+  if (typeof data.doorbellStream === "string" && data.doorbellStream.trim()) {
+    state.doorbellStream = data.doorbellStream.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "doorbell";
+  }
+  state.doorbellEnabled = tools.doorbell !== false;
+  if (!state.doorbellEnabled) dismissDoorbell();
   if (window.Monitor && window.Monitor.sources) {
     window.Monitor.sources(JSON.stringify({ lat: state.lat, lon: state.lon, ics: normalizeIcsUrl(state.ics || ""), solix: state.solixUrl || "" }));
   }
@@ -1441,12 +1684,246 @@ function apply(rawInput, fromRemote) {
   document.getElementById("gridSolix").innerHTML = solixHtml;
   document.getElementById("trioSolix").innerHTML = solixHtml;
 
+  if (data.doorbell) applyDoorbell(data.doorbell);
+
   try { localStorage.setItem("monitor", JSON.stringify(data)); } catch (e) {}
   tick();
 }
 
+function safeHttpsDoorbellUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 2048 || /["'()\\<>\s]/.test(s)) return "";
+  let parsed;
+  try { parsed = new URL(s); } catch (e) { return ""; }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (
+    !host ||
+    host === "localhost" ||
+    host === "::1" ||
+    host.indexOf("127.") === 0 ||
+    host.indexOf("10.") === 0 ||
+    host.indexOf("169.254.") === 0 ||
+    host.indexOf("192.168.") === 0 ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) return "";
+  return parsed.toString();
+}
+
+function normalizeBridgeBase(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const cand = /^https?:\/\//i.test(s) ? s : "https://" + s;
+  const clean = safeHttpsDoorbellUrl(cand);
+  return clean ? clean.replace(/\/+$/, "") : "";
+}
+
+function playDoorbellChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach(function (freq, idx) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.58);
+    });
+    window.setTimeout(function () { try { ctx.close(); } catch (e) {} }, 1500);
+  } catch (e) {}
+}
+
+function clearDoorbellMedia() {
+  if (doorbellImgTimer) {
+    window.clearInterval(doorbellImgTimer);
+    doorbellImgTimer = 0;
+  }
+  const iframe = document.getElementById("doorbellIframe");
+  const video = document.getElementById("doorbellVideo");
+  const img = document.getElementById("doorbellImg");
+  const standby = document.getElementById("doorbellStandby");
+  if (iframe) {
+    iframe.hidden = true;
+    iframe.removeAttribute("src");
+  }
+  if (video) {
+    video.hidden = true;
+    try { video.pause(); } catch (e) {}
+    video.removeAttribute("src");
+    try { video.load(); } catch (e) {}
+  }
+  if (img) {
+    img.hidden = true;
+    img.removeAttribute("src");
+  }
+  if (standby) standby.hidden = true;
+}
+
+function setDoorbellMode(mode) {
+  if (!activeDoorbellMedia) return;
+  activeDoorbellMode = mode;
+  clearDoorbellMedia();
+
+  const iframe = document.getElementById("doorbellIframe");
+  const video = document.getElementById("doorbellVideo");
+  const img = document.getElementById("doorbellImg");
+  const standby = document.getElementById("doorbellStandby");
+  const standbyText = document.getElementById("doorbellStandbyText");
+  const statusText = document.getElementById("doorbellStatusText");
+
+  document.querySelectorAll("[data-db-mode]").forEach(function (btn) {
+    const m = btn.getAttribute("data-db-mode");
+    const avail = Boolean(activeDoorbellMedia[m]);
+    btn.hidden = !avail;
+    btn.setAttribute("data-active", m === mode ? "true" : "false");
+  });
+
+  if (mode === "embed" && activeDoorbellMedia.embed) {
+    if (statusText) statusText.textContent = "go2rtc Live";
+    iframe.src = activeDoorbellMedia.embed;
+    iframe.hidden = false;
+    return;
+  }
+
+  if ((mode === "hls" || mode === "mp4") && activeDoorbellMedia[mode]) {
+    if (statusText) statusText.textContent = mode === "hls" ? "HLS Stream" : "fMP4 Stream";
+    video.hidden = false;
+    video.onerror = function () {
+      if (activeDoorbellMedia.image) {
+        setDoorbellMode("image");
+      } else if (standby && standbyText) {
+        video.hidden = true;
+        standby.hidden = false;
+        standbyText.textContent = "Video-Stream wartet auf Kamera-Verbindung …";
+      }
+    };
+    video.src = activeDoorbellMedia[mode];
+    try { video.play().catch(function () {}); } catch (e) {}
+    return;
+  }
+
+  if (mode === "image" && activeDoorbellMedia.image) {
+    if (statusText) statusText.textContent = "Schnappschuss";
+    const loadSnap = function () {
+      try {
+        const u = new URL(activeDoorbellMedia.image);
+        u.searchParams.set("t", String(Date.now()));
+        img.src = u.toString();
+      } catch (e) {
+        img.src = activeDoorbellMedia.image;
+      }
+    };
+    img.onerror = function () {
+      img.hidden = true;
+      if (standby && standbyText) {
+        standby.hidden = false;
+        standbyText.textContent = "Kamerabild noch nicht bereit (go2rtc / Bridge prüfen).";
+      }
+    };
+    img.onload = function () {
+      img.hidden = false;
+      if (standby) standby.hidden = true;
+    };
+    loadSnap();
+    img.hidden = false;
+    doorbellImgTimer = window.setInterval(loadSnap, 3500);
+    return;
+  }
+
+  if (standby && standbyText) {
+    standby.hidden = false;
+    standbyText.textContent = "Kein Stream konfiguriert.";
+  }
+}
+
+function dismissDoorbell() {
+  if (doorbellTimer) {
+    window.clearTimeout(doorbellTimer);
+    doorbellTimer = 0;
+  }
+  clearDoorbellMedia();
+  activeDoorbellMedia = null;
+  const overlay = document.getElementById("doorbellOverlay");
+  if (overlay) overlay.hidden = true;
+}
+
+function applyDoorbell(raw) {
+  if (!raw || typeof raw !== "object" || !state.doorbellEnabled) return;
+  const overlay = document.getElementById("doorbellOverlay");
+  if (!overlay) return;
+
+  const base = state.doorbellBridgeUrl || DEFAULT_DOORBELL_BRIDGE_URL;
+  const src = encodeURIComponent(state.doorbellStream || "doorbell");
+  const media = {
+    embed: safeHttpsDoorbellUrl(raw.embedUrl) || (base ? base + "/stream.html?src=" + src + "&mode=webrtc,mse,hls,mjpeg" : ""),
+    hls: safeHttpsDoorbellUrl(raw.streamUrl) || (base ? base + "/api/stream.m3u8?src=" + src + "&mp4" : ""),
+    mp4: safeHttpsDoorbellUrl(raw.mp4Url) || (base ? base + "/api/stream.mp4?src=" + src : ""),
+    image: safeHttpsDoorbellUrl(raw.image) || (base ? base + "/api/frame.jpeg?src=" + src + "&t=" + Date.now() : "")
+  };
+  activeDoorbellMedia = media;
+
+  const titleEl = document.getElementById("doorbellTitle");
+  const subEl = document.getElementById("doorbellSub");
+  const iconEl = document.getElementById("doorbellIcon");
+  const barEl = document.getElementById("doorbellProgressBar");
+
+  if (titleEl) titleEl.textContent = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : "Es klingelt an der Haustür";
+  const atDate = raw.at ? new Date(raw.at) : new Date();
+  const timeText = Number.isNaN(atDate.getTime()) ? "" : atDate.toLocaleTimeString("de-DE", { timeZone: state.tz, hour: "2-digit", minute: "2-digit" }) + " Uhr";
+  const srcLabel = raw.source === "test" ? "Test" : raw.source === "webhook" ? "Live-Ansicht" : "Tuya Klingel";
+  if (subEl) subEl.textContent = (timeText ? timeText + " · " : "") + srcLabel;
+  if (iconEl) {
+    if (raw.silent === true) iconEl.classList.remove("ed-doorbell-ringing");
+    else iconEl.classList.add("ed-doorbell-ringing");
+  }
+
+  const durSec = Math.max(8, Math.min(120, Number(raw.durationSec || 35) || 35));
+  if (barEl) {
+    barEl.style.animation = "none";
+    void barEl.offsetWidth;
+    barEl.style.animation = "doorbell-countdown " + durSec + "s linear forwards";
+  }
+
+  overlay.hidden = false;
+  setDoorbellMode(media.embed ? "embed" : media.hls ? "hls" : media.mp4 ? "mp4" : "image");
+  if (raw.silent !== true) playDoorbellChime();
+
+  if (doorbellTimer) window.clearTimeout(doorbellTimer);
+  doorbellTimer = window.setTimeout(dismissDoorbell, durSec * 1000);
+}
+
+(function wireDoorbellControls() {
+  const closeBtn = document.getElementById("doorbellCloseBtn");
+  if (closeBtn) closeBtn.addEventListener("click", dismissDoorbell);
+  document.querySelectorAll("[data-db-mode]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const m = btn.getAttribute("data-db-mode");
+      if (m) setDoorbellMode(m);
+    });
+  });
+})();
+
 document.addEventListener("keydown", function (ev) {
   const key = ev.keyCode || ev.which;
+  const overlay = document.getElementById("doorbellOverlay");
+  if (overlay && !overlay.hidden) {
+    const isModeBtn = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-db-mode");
+    if (ev.key === "Escape" || key === 27 || key === 4 || (!isModeBtn && (key === 23 || key === 66 || ev.key === "Enter"))) {
+      ev.preventDefault();
+      dismissDoorbell();
+      return;
+    }
+  }
   if (key !== 21 && key !== 22 && ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
   ev.preventDefault();
   const cur = chosenChart(phoneChart);
@@ -2026,6 +2503,9 @@ if (/^https:\/\/smee\.io\/[A-Za-z0-9_-]{4,100}$/.test(FEED)) {
         let body = msg && msg.body;
         if (typeof body === "string") body = JSON.parse(body);
         if (body && typeof body === "object") {
+          if (body.doorbell) {
+            applyDoorbell(body.doorbell);
+          }
           if (body.tz || body.look || body.tools || body.events || body.manualEvents || body.weather || body.solix) {
             apply(body, true);
           }
